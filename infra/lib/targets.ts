@@ -22,7 +22,7 @@ export function stackFor(
       // 認証情報がないまま、本物向けのテンプレートを作らない
       if (account === undefined || !/^\d{12}$/.test(account) || account === FLOCI_ACCOUNT) {
         throw new Error(
-          "本物の AWS のアカウントが分かりません。プロファイルを指定して pnpm cdk:aws から実行してください",
+          "本物の AWS のアカウントが分かりません。pnpm cdk:aws から、AWS_PROFILE のセッションに aws sso login でログインしてから実行してください",
         );
       }
       return { id: "NiteruLab-Dev", env: { account, region: REGION } };
