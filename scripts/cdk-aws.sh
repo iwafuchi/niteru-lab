@@ -20,7 +20,7 @@ fi
 # プロファイルとデプロイ先は、この入口でだけ決める
 for arg in "$@"; do
   case "$arg" in
-    --profile | --profile=* | target=*)
+    --profile | --profile=* | *target=*)
       fail "プロファイルとデプロイ先は指定できません（AWS_PROFILE で指定してください）: $arg"
       ;;
   esac
@@ -39,7 +39,7 @@ if [ "$AWS_PROFILE" = "$CLAUDE_PROFILE" ]; then
       # 標準の diff は変更セットを作るため deploy のロールを使う。lookup のロールで済む方法に固定する
       for arg in "$@"; do
         case "$arg" in
-          --method | --method=* | -m | -m=*) fail "Claude Code 用のプロファイルでは diff の方法を変えられません: $arg" ;;
+          --method | --method=* | -m* | --change-set* | --no-change-set*) fail "Claude Code 用のプロファイルでは diff の方法を変えられません: $arg" ;;
         esac
       done
       set -- "$@" --method template
