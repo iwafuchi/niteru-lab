@@ -34,9 +34,10 @@
 
 ## 一覧
 
-| 番号                               | タイトル                                                                               | 状態 |
-| ---------------------------------- | -------------------------------------------------------------------------------------- | ---- |
-| [0001](0001-input-validation.md)   | 入力検証は zod で書き、OpenAPI と zod-validator は使わない                             | 採用 |
-| [0002](0002-local-aws-emulator.md) | ローカルの AWS エミュレーターに Floci を使う                                           | 採用 |
-| [0003](0003-floci-disable-ecr.md)  | Floci の ECR を止める                                                                  | 採用 |
-| [0004](0004-aws-access-sso.md)     | 本物の AWS には IAM Identity Center で入り、Claude Code には diff までの権限だけを渡す | 採用 |
+| 番号                                | タイトル                                                                               | 状態 |
+| ----------------------------------- | -------------------------------------------------------------------------------------- | ---- |
+| [0001](0001-input-validation.md)    | 入力検証は zod で書き、OpenAPI と zod-validator は使わない                             | 採用 |
+| [0002](0002-local-aws-emulator.md)  | ローカルの AWS エミュレーターに Floci を使う                                           | 採用 |
+| [0003](0003-floci-disable-ecr.md)   | Floci の ECR を止める                                                                  | 採用 |
+| [0004](0004-aws-access-sso.md)      | 本物の AWS には IAM Identity Center で入り、Claude Code には diff までの権限だけを渡す | 採用 |
+| [0005](0005-deploy-with-actions.md) | 本物の AWS へのデプロイは GitHub Actions（OIDC）で行う                                 | 採用 |
