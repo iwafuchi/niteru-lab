@@ -9,6 +9,7 @@ describe("デプロイ先からスタックを決める", () => {
     expect(stackFor("local", {})).toEqual({
       id: "NiteruLab-Local",
       env: { account: "000000000000", region: "ap-northeast-1" },
+      githubOidc: false,
     });
   });
 
@@ -16,6 +17,7 @@ describe("デプロイ先からスタックを決める", () => {
     expect(stackFor("dev", { CDK_DEFAULT_ACCOUNT: ACCOUNT })).toEqual({
       id: "NiteruLab-Dev",
       env: { account: ACCOUNT, region: "ap-northeast-1" },
+      githubOidc: true,
     });
   });
 

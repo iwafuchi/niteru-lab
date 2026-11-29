@@ -148,11 +148,20 @@ Floci は状態をメモリに持つため、停止するとデプロイした�
 
 手元からは IAM Identity Center の SSO で入ります。Claude Code には、`cdk diff` までの権限だけを渡します（判断の記録は [docs/decisions/0004](docs/decisions/0004-aws-access-sso.md)）。プロファイルは `~/.aws/config` に作り、リポジトリには置きません。
 
+デプロイ先 `dev` には 2 つのスタックがあります。
+
+| スタック               | 中身                                                            | デプロイする人                                                                                                |
+| ---------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `NiteruLab-Dev`        | API（Lambda と Function URL）                                   | GitHub Actions（[docs/decisions/0005](docs/decisions/0005-deploy-with-actions.md)）。準備ができるまでは管理者 |
+| `NiteruLab-GitHubOidc` | GitHub Actions が OIDC で引き受けるロール（diff 用、deploy 用） | 管理者が手元からだけ。権限を変えるときも同じ                                                                  |
+
+管理者の作業は、初回の準備と権限を変えるときだけです。
+
 ```bash
 aws sso login --sso-session admin
-AWS_PROFILE=AdministratorAccess pnpm cdk:aws bootstrap   # アカウントとリージョンごとに 1 回
-AWS_PROFILE=AdministratorAccess pnpm cdk:aws deploy
-aws sso logout                                          # 管理者のトークンを手元に残さない
+AWS_PROFILE=AdministratorAccess pnpm cdk:aws bootstrap                   # アカウントとリージョンごとに 1 回
+AWS_PROFILE=AdministratorAccess pnpm cdk:aws deploy NiteruLab-GitHubOidc # スタックの名前を必ず指定する
+aws sso logout                                                          # 管理者のトークンを手元に残さない
 ```
 
 ```bash
@@ -185,7 +194,7 @@ src/
 └─ validation.ts  入力検証（zod）
 infra/
 ├─ bin/app.ts     CDK アプリ（デプロイ先を選ぶ。判定は lib/targets.ts）
-└─ lib/           スタックの定義（Lambda と Function URL）
+└─ lib/           スタックの定義（API と、GitHub Actions 用の OIDC のロール）
 scripts/          Floci の停止と動作確認、CDK を Floci と本物の AWS に向ける実行、依存の固定と synth の結果の検査
 test/
 ├─ unit/          純粋な関数のテスト
