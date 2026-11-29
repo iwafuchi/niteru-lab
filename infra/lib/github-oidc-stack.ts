@@ -16,7 +16,9 @@ const QUALIFIER = "hnb659fds";
 
 /**
  * GitHub Actions が OIDC で引き受けるロール（docs/decisions/0005）。
- * 自分の権限を変えられないよう、管理者が pnpm cdk:aws で手元からだけデプロイする
+ * 自分の権限を変えられないよう、管理者が pnpm cdk:aws で手元からだけデプロイする。
+ * ただし deploy 用のロールは、bootstrap の実行ロール（AdministratorAccess）を通して、このスタックも
+ * 更新できてしまう。実行ロールを絞るまでは、ワークフローの cdk deploy を NiteruLab-Dev に限る
  */
 export class GitHubOidcStack extends Stack {
   constructor(scope: Construct, id: string, props?: StackProps) {
@@ -70,7 +72,8 @@ export class GitHubOidcStack extends Stack {
       },
     });
 
-    // Dev へのデプロイ用。Environment dev（main ブランチからだけ使える）に限る
+    // Dev へのデプロイ用。Environment dev に限る。main ブランチだけという制限は GitHub の Environment の
+    // 設定にしかないため、このスタックをデプロイする前に、Environment dev を main だけに制限しておく
     new Role(this, "DeployRole", {
       roleName: "NiteruLab-GitHub-Deploy",
       assumedBy: github("environment:dev"),

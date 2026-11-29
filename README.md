@@ -157,6 +157,8 @@ Floci は状態をメモリに持つため、停止するとデプロイした�
 
 管理者の作業は、初回の準備と権限を変えるときだけです。
 
+**`NiteruLab-GitHubOidc` をデプロイする前に**、GitHub の Settings → Environments で Environment `dev` を作り、Deployment branches を `main` だけにします。deploy 用のロールは「Environment `dev` からのトークン」を信頼するので、この制限がないと、どのブランチのワークフローからでも引き受けられます。
+
 ```bash
 aws sso login --sso-session admin
 AWS_PROFILE=AdministratorAccess pnpm cdk:aws bootstrap                   # アカウントとリージョンごとに 1 回
