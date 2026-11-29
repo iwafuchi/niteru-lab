@@ -27,7 +27,7 @@
 - Claude Code 用に、**別の Identity Center ユーザー**を作る。SSO のトークンは、ユーザーに割り当てたすべての権限セットに使えるため、権限セットを分けるだけでは制限にならない
 - Claude Code ができるのは **`cdk diff --method template` まで**。deploy は自分が行い、後で GitHub Actions（OIDC）に任せる
   - `cdk diff` は標準では変更セットを作るために deploy のロールを使う。deploy のロールは変更セットを実行できるので、Claude Code には渡さない
-  - `--method template` は、CDK の bootstrap が作る lookup のロール（`ReadOnlyAccess` と、`kms:Decrypt` の拒否）を使う。SSM の SecureString に置く API キーは読めない
+  - `--method template` は、CDK の bootstrap が作る lookup のロール（`ReadOnlyAccess` と、`kms:Decrypt` の拒否）を使う。SSM の SecureString に置く API キーは読めない。ただし `ReadOnlyAccess` なので、S3 のオブジェクト、CloudWatch Logs、ほとんどの設定は読める。Claude Code に読ませたくないデータは、この AWS アカウントに置かない
   - bootstrap のロールはアカウント内のどのプリンシパルからでも引き受けられる信頼関係なので、どれを引き受けられるかは権限セットの側で決める
 
 `NiteruLabClaudeDiff` の権限セットには、次のインラインポリシーだけを付ける。
@@ -57,7 +57,7 @@
 }
 ```
 
-セッションの長さは 1 時間にする。
+セッションの長さは 1 時間にする。ロール名の `hnb659fds` は、CDK の bootstrap の既定の qualifier。bootstrap で `--qualifier` を変えるときは、このポリシーも合わせて変える。
 
 ### 運用のルール
 
@@ -73,7 +73,8 @@
 
 ## 確認したこと（2026-11-29）
 
-- Claude Code 用のプロファイルが `claude-dev` として動き、S3 と CloudFormation の一覧、deploy のロールの引き受けが拒否される
+- Claude Code 用のプロファイルが `claude-dev` として動き、S3 と CloudFormation の一覧が拒否される
+- deploy のロールの引き受けも拒否されたが、bootstrap の前でロールがまだないため、ポリシーで拒否されたことの確認にはならない
 - 管理者のトークンを消した後、手元のトークンが `claude` だけになる
 
 lookup のロールを引き受けられること、`cdk diff --method template` が通ること、deploy のロールが**明示的に**拒否されることは、bootstrap の後に確かめる。
