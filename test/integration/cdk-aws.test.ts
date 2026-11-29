@@ -69,6 +69,7 @@ describe("pnpm cdk:aws（CDK を本物の AWS に向けて実行する）", () =
     ["--profile", ["diff", "--profile", CLAUDE]],
     ["--profile=", ["diff", `--profile=${CLAUDE}`]],
     ["デプロイ先の context", ["deploy", "-c", "target=local"]],
+    ["= でつないだ context", ["deploy", "--context=target=local"]],
   ])("%s で指定を上書きしようとしたら、cdk を実行しない", (_label, args) => {
     const result = cdkAws(args, { AWS_PROFILE: ADMIN });
     expect(result.status).toBe(2);
@@ -102,6 +103,8 @@ describe("pnpm cdk:aws（CDK を本物の AWS に向けて実行する）", () =
       ["--method change-set", ["diff", "--method", "change-set"]],
       ["--method=auto", ["diff", "--method=auto"]],
       ["-m", ["diff", "-m", "change-set"]],
+      ["空白なしの -m", ["diff", "-mchange-set"]],
+      ["--change-set", ["diff", "--change-set"]],
     ])("diff で %s を指定したら実行しない", (_label, args) => {
       const result = cdkAws(args, { AWS_PROFILE: CLAUDE });
       expect(result.status).toBe(2);
