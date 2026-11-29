@@ -98,21 +98,22 @@ curl -X POST http://localhost:3000/tokenize \
 
 ## 開発
 
-| コマンド                                           | 内容                                                                                                                                       |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm dev`                                         | ローカルで API を起動（ポートは環境変数 `PORT`、既定は 3000）                                                                              |
-| `pnpm check`                                       | 整形の確認・Lint（コード、シェル、リンク）・型チェック・依存の固定・テスト・`cdk synth`（と結果の検査）をまとめて実行（PR を作る前に通す） |
-| `pnpm check:pins`                                  | 依存がバージョンとチェックサム（digest）で固定されているかを検査                                                                           |
-| `pnpm test`                                        | unit と integration のテストを実行                                                                                                         |
-| `pnpm test:unit` / `test:integration` / `test:e2e` | 層ごとにテストを実行                                                                                                                       |
-| `pnpm test:watch`                                  | 変更を検知してテストを再実行                                                                                                               |
-| `pnpm floci:up` / `floci:down`                     | ローカルの AWS エミュレーター（Floci）を起動 / 停止（Floci が起動した Lambda のコンテナも削除）                                            |
-| `pnpm floci:smoke`                                 | Floci を起動してデプロイし、API の応答と、Lambda 以外のコンテナが起動しないことを確かめて停止する（Floci が動いていたら実行しない）        |
-| `pnpm cdk:local <コマンド>`                        | CDK を Floci に向けて実行（例：`pnpm cdk:local deploy`）。認証情報は Floci 用のダミーに差し替える                                          |
-| `pnpm lint` / `lint:fix`                           | 型情報を使う Lint（oxlint）/ 自動修正                                                                                                      |
-| `pnpm lint:shell` / `lint:links`                   | シェルスクリプトの静的解析（shellcheck）/ Markdown の相対リンク切れの検査（lychee、外部には接続しない）                                    |
-| `pnpm format` / `format:check`                     | 整形（oxfmt）/ 整形済みかの確認                                                                                                            |
-| `pnpm typecheck`                                   | 型チェック（TypeScript 7）                                                                                                                 |
+| コマンド                                           | 内容                                                                                                                                          |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                         | ローカルで API を起動（ポートは環境変数 `PORT`、既定は 3000）                                                                                 |
+| `pnpm check`                                       | 整形の確認・Lint（コード、シェル、リンク）・型チェック・依存の固定・テスト・`cdk synth`（と結果の検査）をまとめて実行（PR を作る前に通す）    |
+| `pnpm check:pins`                                  | 依存がバージョンとチェックサム（digest）で固定されているかを検査                                                                              |
+| `pnpm test`                                        | unit と integration のテストを実行                                                                                                            |
+| `pnpm test:unit` / `test:integration` / `test:e2e` | 層ごとにテストを実行                                                                                                                          |
+| `pnpm test:watch`                                  | 変更を検知してテストを再実行                                                                                                                  |
+| `pnpm floci:up` / `floci:down`                     | ローカルの AWS エミュレーター（Floci）を起動 / 停止（Floci が起動した Lambda のコンテナも削除）                                               |
+| `pnpm floci:smoke`                                 | Floci を起動してデプロイし、API の応答と、Lambda 以外のコンテナが起動しないことを確かめて停止する（Floci が動いていたら実行しない）           |
+| `pnpm cdk:local <コマンド>`                        | CDK を Floci に向けて実行（例：`pnpm cdk:local deploy`）。認証情報は Floci 用のダミーに差し替える                                             |
+| `pnpm cdk:aws <コマンド>`                          | CDK を本物の AWS（Dev）に向けて実行。プロファイルは `AWS_PROFILE` で必ず指定する。Claude Code 用のプロファイルでは `synth`・`ls`・`diff` だけ |
+| `pnpm lint` / `lint:fix`                           | 型情報を使う Lint（oxlint）/ 自動修正                                                                                                         |
+| `pnpm lint:shell` / `lint:links`                   | シェルスクリプトの静的解析（shellcheck）/ Markdown の相対リンク切れの検査（lychee、外部には接続しない）                                       |
+| `pnpm format` / `format:check`                     | 整形（oxfmt）/ 整形済みかの確認                                                                                                               |
+| `pnpm typecheck`                                   | 型チェック（TypeScript 7）                                                                                                                    |
 
 ### ローカルの AWS エミュレーター
 
@@ -143,6 +144,22 @@ aws lambda list-functions
 
 Floci は状態をメモリに持つため、停止するとデプロイしたものも bootstrap も消えます。IAM の認証と権限は検証されないため、それらは本物の AWS で確認します。コンテナイメージは使わないため、ECR は止めています（[docs/decisions/0003](docs/decisions/0003-floci-disable-ecr.md)）。
 
+### 本物の AWS
+
+手元からは IAM Identity Center の SSO で入ります。Claude Code には、`cdk diff` までの権限だけを渡します（判断の記録は [docs/decisions/0004](docs/decisions/0004-aws-access-sso.md)）。プロファイルは `~/.aws/config` に作り、リポジトリには置きません。
+
+```bash
+aws sso login --sso-session admin
+AWS_PROFILE=AdministratorAccess pnpm cdk:aws bootstrap   # アカウントとリージョンごとに 1 回
+AWS_PROFILE=AdministratorAccess pnpm cdk:aws deploy
+aws sso logout                                          # 管理者のトークンを手元に残さない
+```
+
+```bash
+aws sso login --sso-session claude
+AWS_PROFILE=NiteruLabClaudeDiff pnpm cdk:aws diff       # Claude Code が使う。--method template が付く
+```
+
 ### 品質を保つ仕組み
 
 同じ検査をローカルと CI の両方で実行します。ローカルの git hooks は `--no-verify` で飛ばせるため、CI が最終的なガードです。
@@ -167,9 +184,9 @@ src/
 ├─ similarity.ts  読みの n-gram による類似度（Jaccard 係数）
 └─ validation.ts  入力検証（zod）
 infra/
-├─ bin/app.ts     CDK アプリ（デプロイ先を選ぶ）
+├─ bin/app.ts     CDK アプリ（デプロイ先を選ぶ。判定は lib/targets.ts）
 └─ lib/           スタックの定義（Lambda と Function URL）
-scripts/          Floci の停止と動作確認、CDK を Floci に向ける実行、依存の固定と synth の結果の検査
+scripts/          Floci の停止と動作確認、CDK を Floci と本物の AWS に向ける実行、依存の固定と synth の結果の検査
 test/
 ├─ unit/          純粋な関数のテスト
 ├─ integration/   辞書や HTTP 層を組み合わせたテスト

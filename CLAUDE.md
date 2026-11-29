@@ -29,6 +29,7 @@ pnpm dev         # ローカルで API を起動
 pnpm floci:up    # ローカルの AWS エミュレーター（Floci）を起動。止めるときは floci:down
 pnpm floci:smoke # Floci での動作確認（起動、デプロイ、API の応答、余計なコンテナがないこと、停止）
 pnpm cdk:local deploy  # CDK を Floci に向けて実行（本物の AWS には向かない）
+AWS_PROFILE=NiteruLabClaudeDiff pnpm cdk:aws diff  # CDK を本物の AWS に向けて実行。Claude Code は synth・ls・diff だけ
 ```
 
 ## 作業のループ

@@ -20,6 +20,7 @@
     "floci:down": "scripts/floci-down.sh",
     "floci:smoke": "tsx scripts/floci-smoke.ts",
     "cdk:local": "scripts/cdk-local.sh",
+    "cdk:aws": "scripts/cdk-aws.sh",
     "synth": "scripts/cdk-local.sh synth --quiet && tsx scripts/check-synth.ts",
     "check:pins": "tsx scripts/check-pins.ts",
     "lint:shell": "git ls-files -z '*.sh' .lefthookrc | xargs -0 shellcheck",
