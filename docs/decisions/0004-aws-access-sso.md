@@ -77,7 +77,11 @@
 - deploy のロールの引き受けも拒否されたが、bootstrap の前でロールがまだないため、ポリシーで拒否されたことの確認にはならない
 - 管理者のトークンを消した後、手元のトークンが `claude` だけになる
 
-lookup のロールを引き受けられること、`cdk diff --method template` が通ること、deploy のロールが**明示的に**拒否されることは、bootstrap の後に確かめる。
+bootstrap の後（同日）に、次を確かめた。
+
+- `AWS_PROFILE=NiteruLabClaudeDiff pnpm cdk:aws diff` が通る。lookup のロールを引き受けられなかったときの警告が出ないので、lookup のロールで動いている
+- lookup のロールを引き受けられる。deploy・cfn-exec・file-publishing・image-publishing のロールは拒否される
+- STS のエラーメッセージは、明示的な拒否と許可がないだけの場合を区別しない。そのため、IAM のポリシーシミュレーター（`aws iam simulate-principal-policy`、lookup のロールの読み取り権限で実行）で、4 つのロールがどれも `explicitDeny` になることを確かめた
 
 ## 検討した案
 
