@@ -15,6 +15,10 @@
 
 規約のうち機械で検査できるものは、設定ファイル（`commitlint.config.ts`、`.oxlintrc.json`、`lefthook.yml` など）と CI で検査しています。
 
+## 計画
+
+[roadmap.md](roadmap.md) に、エージェントに開発のループを任せるまでの段階と、必要な仕組みをまとめています。
+
 ## 設計の判断
 
 [decisions/](decisions/) に、設計や技術選定の判断を 1 件 1 ファイルで記録しています。
