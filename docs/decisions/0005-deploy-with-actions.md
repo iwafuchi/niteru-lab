@@ -24,12 +24,16 @@
 | deploy 用 | このリポジトリの Environment `dev`（`repo:<owner>/<repo>:environment:dev`） | deploy と file-publishing のロール | Dev へのデプロイ |
 
 - Environment `dev` は、main ブランチからしか使えないように GitHub 側で制限する
+- diff 用のロールは、PR であれば引き受けられる。PR の作者はワークフローも書き換えられるので、lookup のロール（`ReadOnlyAccess`）で読めるもの（S3 のオブジェクト、ログなど）を公開のログに出すこともできる。これを許容する前提は次の 2 つ
+  - PR を作れるのは、書き込み権限のある人（自分と Claude Code）だけ（main の保護の設定）
+  - この AWS アカウントには、公開されて困るデータを置かない（0004 と同じ）
+- 外部からの PR を受け付けるようにするなら、フォークからの PR で OIDC のトークンが得られないことを確かめてから、diff 用のロールの条件を見直す
 - OIDC のプロバイダーと 2 つのロールは、CDK の別のスタックとして書き、管理者が `pnpm cdk:aws` で 1 回だけデプロイする。権限を変えるときも同じ
 - CDK の bootstrap も、管理者が `pnpm cdk:aws bootstrap` で 1 回だけ行う
 
 ### 差分（diff）
 
-- PR の CI で `cdk diff --method template` を実行する。対象は `infra/`・`src/`・依存（`package.json`、`pnpm-lock.yaml`）・`cdk.json` が変わった PR だけ
+- PR の CI で `cdk diff --method template` を実行する。対象は `infra/`・`src/`・依存（`package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`）・`cdk.json`・diff のワークフロー自体が変わった PR だけ
 - 既存の CI とは別のワークフローにし、main の保護の必須チェックにはしない。パスで絞ったワークフローを必須にすると、該当しない PR が待ちのまま止まるため
 - **ログと PR には、差分があるかどうかだけを出す**。差分の中身は CDK のコードから推測できる範囲だが、公開されるログに積極的に出す理由もない。中身は、Claude Code が手元で `AWS_PROFILE=NiteruLabClaudeDiff pnpm cdk:aws diff` を実行して確かめる（0004 の権限はそのまま使う）。差分の有無だけを出す方法は、ワークフローを作るときに決める
 
