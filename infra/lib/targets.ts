@@ -13,10 +13,19 @@ const FLOCI_ACCOUNT = "000000000000";
 export function stackFor(
   target: unknown,
   env: Record<string, string | undefined>,
-): { id: string; env: Required<Pick<Environment, "account" | "region">> } {
+): {
+  id: string;
+  env: Required<Pick<Environment, "account" | "region">>;
+  /** GitHub Actions 用の OIDC のスタックも作るか（本物の AWS だけ） */
+  githubOidc: boolean;
+} {
   switch (target) {
     case "local":
-      return { id: "NiteruLab-Local", env: { account: FLOCI_ACCOUNT, region: REGION } };
+      return {
+        id: "NiteruLab-Local",
+        env: { account: FLOCI_ACCOUNT, region: REGION },
+        githubOidc: false,
+      };
     case "dev": {
       const account = env["CDK_DEFAULT_ACCOUNT"];
       // 認証情報がないまま、本物向けのテンプレートを作らない
@@ -25,7 +34,7 @@ export function stackFor(
           "本物の AWS のアカウントが分かりません。pnpm cdk:aws から、AWS_PROFILE のセッションに aws sso login でログインしてから実行してください",
         );
       }
-      return { id: "NiteruLab-Dev", env: { account, region: REGION } };
+      return { id: "NiteruLab-Dev", env: { account, region: REGION }, githubOidc: true };
     }
     default:
       throw new Error(
