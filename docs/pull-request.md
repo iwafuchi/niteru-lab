@@ -15,7 +15,7 @@
 `main` は GitHub のルールセットで保護されています。
 
 - 変更は PR 経由のみ（直接 push は不可）
-- CI の 3 ジョブ（Lint / Format / Typecheck / Test、Secret scan、Commit messages）の成功が必須。PR のブランチが `main` の最新の状態を取り込んでいることも必須
+- CI の 4 ジョブ（Lint / Format / Typecheck / Test、Floci smoke test、Secret scan、Commit messages）の成功が必須。PR のブランチが `main` の最新の状態を取り込んでいることも必須
 - 強制 push と削除は禁止、履歴は一直線に保つ
 - マージ方法は **rebase のみ**。コミットごとに書いた理由を残すため、squash は使わない
 - マージ後にブランチは自動で削除される
