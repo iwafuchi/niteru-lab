@@ -7,7 +7,7 @@
 - 完全に固定しない例外（今は `@types/node` だけ）は、[scripts/check-pins.ts](../scripts/check-pins.ts) の `RANGE_ALLOWED` に理由と一緒に書く
 - インストール時にスクリプトを実行するパッケージ（postinstall など）は、pnpm が標準でブロックする。必要かどうかを判断し、[pnpm-workspace.yaml](../pnpm-workspace.yaml) の `allowBuilds` で許可・拒否を明示する
 - mise で入れるツールは、`mise.toml` に書いてから `mise lock --platform linux-x64` でチェックサムを記録する（`locked = true` のため、`mise use` ではロックにないツールを入れられない）。配布物は、動く環境が glibc の版に縛られないものを選ぶ（例：lychee は gnu 版が glibc 2.38 以降を必要とするため、静的にリンクされた musl 版）。`mise.lock` と lychee の `asset_pattern` は linux-x64 だけを前提にしているため、ARM の環境（Apple Silicon、arm64 の CI）で動かすなら両方を見直す
-- ワークフローの `uses:` を追加・変更したら `gh actions-lock` で `.github/workflows/actions.lock` を更新し、`gh actions-lock --verify` で確認する。lockfile は手で編集しない
+- ワークフローの `uses:` を追加・変更したら `gh actions-lock` で `.github/workflows/actions.lock` を更新し、`gh actions-lock --verify` で確認する。lockfile は手で編集しない。CI（Lint / Format / Typecheck / Test のジョブ）でも `--verify` が動き、漏れや付け替えられたタグがあれば失敗する
 
 ## 更新（Dependabot）
 
@@ -26,15 +26,16 @@ npm パッケージ、GitHub Actions、`compose.yaml` の Docker イメージは
 取得するものは、バージョンに加えてチェックサム（またはコミット SHA）で固定します（例外は下の「Lambda の実行環境のイメージ」だけ）。
 同じバージョン番号のまま中身が差し替えられる攻撃を防ぐためです。
 
-| 対象                                        | 固定する場所                                     | 更新の方法                                                                                                             |
-| ------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| npm パッケージ                              | `pnpm-lock.yaml`（integrity）                    | Dependabot、または `pnpm add -E`                                                                                       |
-| pnpm 本体                                   | `package.json` の `packageManager`（`+sha512.`） | 新しいバージョンの tarball の sha512 に書き換える                                                                      |
-| Node.js・pnpm・gitleaks・shellcheck・lychee | `mise.lock`（`mise.toml` で `locked = true`）    | `mise.toml` の範囲内なら `mise lock <tool> --bump --platform linux-x64`。範囲を変えるなら先に `mise.toml` を書き換える |
-| mise 本体（CI）                             | `ci.yml` の `version` と `sha256`                | リリースの `SHASUMS256.txt` から `linux-x64` のバイナリの値を写す                                                      |
-| GitHub Actions                              | `.github/workflows/actions.lock`（コミット SHA） | Dependabot（lockfile も同じ PR で更新される）。ワークフローに Action を追加したら `gh actions-lock`                    |
-| Floci（ローカルの AWS エミュレーター）      | `compose.yaml` の `image`（タグと digest）       | Dependabot（`docker-compose`）                                                                                         |
-| Lambda の実行環境のイメージ（ローカル）     | 固定しない（タグで取得）                         | 手動（下の「Lambda の実行環境のイメージ」）                                                                            |
+| 対象                                             | 固定する場所                                     | 更新の方法                                                                                                             |
+| ------------------------------------------------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| npm パッケージ                                   | `pnpm-lock.yaml`（integrity）                    | Dependabot、または `pnpm add -E`                                                                                       |
+| pnpm 本体                                        | `package.json` の `packageManager`（`+sha512.`） | 新しいバージョンの tarball の sha512 に書き換える                                                                      |
+| Node.js・pnpm・gitleaks・shellcheck・lychee      | `mise.lock`（`mise.toml` で `locked = true`）    | `mise.toml` の範囲内なら `mise lock <tool> --bump --platform linux-x64`。範囲を変えるなら先に `mise.toml` を書き換える |
+| mise 本体（CI）                                  | `ci.yml` の `version` と `sha256`                | リリースの `SHASUMS256.txt` から `linux-x64` のバイナリの値を写す                                                      |
+| gh-actions-lock（CI での `actions.lock` の検証） | `ci.yml` の `VERSION` と `SHA256`                | リリース（immutable）の `linux-amd64` の digest を写す                                                                 |
+| GitHub Actions                                   | `.github/workflows/actions.lock`（コミット SHA） | Dependabot（lockfile も同じ PR で更新される）。ワークフローに Action を追加したら `gh actions-lock`                    |
+| Floci（ローカルの AWS エミュレーター）           | `compose.yaml` の `image`（タグと digest）       | Dependabot（`docker-compose`）                                                                                         |
+| Lambda の実行環境のイメージ（ローカル）          | 固定しない（タグで取得）                         | 手動（下の「Lambda の実行環境のイメージ」）                                                                            |
 
 ### Lambda の実行環境のイメージ
 

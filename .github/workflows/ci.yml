@@ -37,6 +37,21 @@ jobs:
           version: 2026.11.4
           sha256: 0296d9cba9324106d4e0962bb94a2072902f3658813aeb3b09504947bb8ddc2b
 
+      # ワークフローの Action が actions.lock で漏れなく固定され、固定したコミットが今も上流の
+      # タグの履歴にある（付け替えられていない）ことを確かめる。拡張は入れず、mise 本体と同じく
+      # リリースの配布物を版と sha256 で固定して実行する（リリースは immutable）
+      - name: Verify actions.lock
+        run: |
+          gh release download "$VERSION" --repo github/gh-actions-lock --pattern linux-amd64 --output "$RUNNER_TEMP/gh-actions-lock"
+          echo "$SHA256  $RUNNER_TEMP/gh-actions-lock" | sha256sum --check --strict
+          chmod +x "$RUNNER_TEMP/gh-actions-lock"
+          "$RUNNER_TEMP/gh-actions-lock" --verify
+        env:
+          VERSION: v0.4.1
+          SHA256: 39deb2fe714dbf74b073d8245fc7f3d50cd0eee18d5c0900e9e849ae933ae17e
+          # 上流の Action のタグとコミットを読むため（このワークフローのトークンは読み取りだけ）
+          GH_TOKEN: ${{ github.token }}
+
       - run: pnpm install --frozen-lockfile
       # ローカルで PR を作る前に通すものと同じ検査（整形の確認・Lint（コード、シェル、リンク）・型チェック・依存の固定・テスト・cdk synth）。
       # 検査の中身は package.json の check にだけ書き、ローカルと CI で食い違わないようにする

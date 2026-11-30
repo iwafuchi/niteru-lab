@@ -37,7 +37,7 @@ PR の差分（`gh pr diff <番号>`）とリリースノートを読みます�
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | npm            | 知らないパッケージが増えていないか（下のコマンド）。公開日は `pnpm view <名前>@<版> time --json` で見る（7 日たたない版は CI でも止まる） |
 | Docker         | `docker buildx imagetools inspect <イメージ>:<版> --format '{{.Manifest.Digest}}'` が、`compose.yaml` の digest と一致するか              |
-| GitHub Actions | PR のブランチで `gh actions-lock --verify` が通るか                                                                                       |
+| GitHub Actions | CI の `Verify actions.lock` の手順が通るか（手元では `gh actions-lock --verify`）                                                         |
 
 増えた（減った）npm パッケージは、PR のブランチか、まとめたブランチで調べます。
 
