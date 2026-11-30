@@ -24,7 +24,7 @@ Dependabot の PR は [docs/dependabot.md](../dependabot.md) の手順で確認�
 自動マージを予約する前に、ワークフローで次をすべて確かめる。
 
 - PR の作者が `dependabot[bot]` で、コミットもすべて Dependabot のもの
-- 更新の種類がマイナーかパッチ（`dependabot/fetch-metadata` で判定）
+- 更新の種類がマイナーかパッチ（`dependabot/fetch-metadata` で判定）。npm はまとめた PR で届くので、**含まれるすべての依存**がマイナーかパッチであること。まとめた PR で fetch-metadata が何を返すかは、作るときに確かめる
 - 変わったファイルが、依存のファイル（`package.json`、`pnpm-lock.yaml`、`compose.yaml`）だけ
 - lockfile に、新しいパッケージが増えていない（版が変わるだけ）
 
@@ -32,6 +32,8 @@ Dependabot の PR は [docs/dependabot.md](../dependabot.md) の手順で確認�
 
 - Floci での動作確認（`pnpm floci:smoke`）
 - `actions.lock` の検証（`gh actions-lock --verify`）
+
+Floci での動作確認は Docker の起動とイメージの取得を含むので、PR の時間が延びる。既存のジョブと並列に動かし、どの PR で動かすか（すべてか、関係するファイルが変わったときだけか）は、作るときに実際の時間を測って決める。
 
 ### 仕組みの制約
 
