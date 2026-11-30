@@ -1,6 +1,6 @@
 # Dependabot の PR を片付ける手順
 
-Dependabot の PR を仕分けて、確認し、マージして片付けるまでの手順です。依存の固定や更新の方針は [dependencies.md](dependencies.md) を参照してください。
+Dependabot の PR を仕分けて、確認し、マージして片付けるまでの手順です。Claude Code は、この手順をスキル（`/dependabot`、[.claude/skills/dependabot/SKILL.md](../.claude/skills/dependabot/SKILL.md)）で進めます。依存の固定や更新の方針は [dependencies.md](dependencies.md) を参照してください。
 
 機械で確かめられることはコマンドに任せ、人（と Claude Code）は「破壊的変更やセキュリティ修正が、このアプリで使っている機能に当たるか」の判断に集中します。
 
@@ -89,7 +89,9 @@ Lambda のコードのハッシュ（`S3Key` と `aws:asset:path`）だけが違
 
 ## 5. PR を作る
 
-[pull-request.md](pull-request.md) と [review.md](review.md) に従います。本文には、まとめた PR の番号、2 で判断したこと、4 の結果を書きます。CI の成功を確認し、**マージはリポジトリの持ち主が行います**。
+[pull-request.md](pull-request.md) と [review.md](review.md) に従います。本文には、まとめた PR の番号、2 で判断したこと、4 の結果を書きます。
+
+元の PR がマージで閉じるように、元の PR ごとにコメントを書き、まとめた PR の本文に `Closes <そのコメントの URL>` を 1 行ずつ書きます。GitHub の資料には、閉じるキーワードで別の PR のコメントを指すと、マージしたときにその PR も閉じると書かれています（[Linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)）。キーワードが効くのは、`main` に向けた PR だけです。**この方法はまだ検証中です**（6 で確かめます）。CI の成功を確認し、**マージはリポジトリの持ち主が行います**。
 
 ## 6. 片付ける
 
@@ -99,7 +101,7 @@ Lambda のコードのハッシュ（`S3Key` と `aws:asset:path`）だけが違
 gh pr list --author app/dependabot
 ```
 
-まとめた PR をマージしても、元の PR は自動では閉じません（2026-11-30 に、マージから数時間たっても開いたままだったことを確認）。`main` に同じ版が入っていることを確かめてから閉じます。
+5 のコメントを指す方法が効いていれば、元の PR は閉じています。効いていなければ、元の PR は**すぐには**閉じません（2026-11-30 に、コメントを指さずにまとめた #28 のマージから数時間たっても、#26 と #27 は開いたままだった。Dependabot が次に更新を確かめるときに閉じるかは確かめていない）。`main` に同じ版が入っていることを確かめてから閉じます。
 
 ```bash
 gh pr close <番号> --comment "まとめた PR でマージ済みのため閉じます"
