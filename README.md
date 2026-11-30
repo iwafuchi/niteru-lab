@@ -180,7 +180,7 @@ AWS_PROFILE=NiteruLabClaudeDiff pnpm cdk:aws diff       # Claude Code が使う�
 | コミット時     | 秘密情報と AWS のアカウント ID（gitleaks）、整形、Lint、コミットメッセージ（commitlint）                                                                                               |
 | push 時        | 型チェック、テスト、`cdk synth`                                                                                                                                                        |
 | PR を作る前    | `pnpm check`（整形の確認、Lint（コード、シェル、リンク）、型チェック、依存の固定、テスト、`cdk synth` と結果の検査）と、観点表によるセルフレビュー（[docs/review.md](docs/review.md)） |
-| CI（PR・main） | `pnpm check` と同じ検査、秘密情報、コミットメッセージ。`main` へのマージには CI の成功が必須                                                                                           |
+| CI（PR・main） | `pnpm check` と同じ検査、Floci での動作確認（`pnpm floci:smoke`）、秘密情報、コミットメッセージ。`main` へのマージには CI の成功が必須                                                 |
 
 ### ディレクトリ構成
 
