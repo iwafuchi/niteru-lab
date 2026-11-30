@@ -9,6 +9,10 @@ on:
 # 既定では何の権限も与えず、ジョブごとに必要な分だけ与える
 permissions: {}
 
+env:
+  # CI では git hooks を設定しない（pnpm install の prepare で lefthook install が動くため）
+  LEFTHOOK: "0"
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
