@@ -46,21 +46,43 @@ jobs:
     name: Floci smoke test
     # Floci（ローカルの AWS エミュレーター）に実際にデプロイし、Lambda が起動して応答するかを確かめる。
     # pnpm check では分からない、バンドルや実行環境の問題（辞書が入っていない、起動時に壊れるなど）と、
-    # Floci の設定が効いていること（Lambda 以外のコンテナを起動しない）を見る（docs/decisions/0006）
+    # Floci の設定が効いていること（Lambda 以外のコンテナを起動しない）を見る（docs/decisions/0006）。
+    # 必須のチェックなので、ジョブは毎回動かす。ドキュメントだけの PR などは、最初の判定で後の手順を省く
+    # （ワークフローをパスで絞ると、必須のチェックが待ちのまま止まるため）
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
         with:
+          # PR では、マージ用のコミットとその 1 つ目の親（main）を比べるため、2 つ分を取る
+          fetch-depth: 2
           persist-credentials: false
-      - uses: jdx/mise-action@v5.3.0
+
+      # 関係しないと分かっているファイルだけが変わった PR に限って省く。main への push では必ず動かす
+      - id: changes
+        name: Decide whether the smoke test is needed
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            needed=$(git diff --name-only HEAD^1 HEAD | scripts/smoke-needed.sh)
+          else
+            needed=true
+          fi
+          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+          echo "Floci smoke test が要るか: $needed"
+        env:
+          EVENT: ${{ github.event_name }}
+
+      - if: steps.changes.outputs.needed == 'true'
+        uses: jdx/mise-action@v5.3.0
         with:
           # mise 本体もローカルと同じバージョンに固定し、バイナリのチェックサムを検証する
           version: 2026.11.4
           sha256: 0296d9cba9324106d4e0962bb94a2072902f3658813aeb3b09504947bb8ddc2b
-      - run: pnpm install --frozen-lockfile
+      - if: steps.changes.outputs.needed == 'true'
+        run: pnpm install --frozen-lockfile
       # Docker はランナーに入っているものを使う。Floci のイメージは compose.yaml で digest に固定している
-      - run: pnpm floci:smoke
+      - if: steps.changes.outputs.needed == 'true'
+        run: pnpm floci:smoke
 
   secrets:
     name: Secret scan
