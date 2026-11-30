@@ -31,7 +31,7 @@ Dependabot の PR は [docs/dependabot.md](../dependabot.md) の手順で確認�
 マージそのものは、必須のチェックがすべて通った時点で GitHub が行う（GitHub の自動マージ）。必須のチェックには、今の CI に加えて次を足す。手元の手順で確かめていたことを、CI に移すため。
 
 - Floci での動作確認（`pnpm floci:smoke`）
-- `actions.lock` の検証（`gh actions-lock --verify`）
+- `actions.lock` の検証（`gh actions-lock --verify`）。既存の必須のジョブ（Lint / Format / Typecheck / Test）の手順として動かす
 
 Floci での動作確認は Docker の起動とイメージの取得を含むので、PR の時間が延びる。CI で測ると 43 秒で、既存のジョブ（約 25 秒）と並列に動くため、待ち時間の延びは 20 秒ほどだった（2026-11-30）。
 
