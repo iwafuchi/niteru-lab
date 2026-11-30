@@ -75,7 +75,7 @@ pnpm check
 pnpm floci:smoke
 ```
 
-`pnpm floci:smoke` は CI（Floci smoke test のジョブ）でも動きます。まとめたブランチで手元でも実行するのは、PR を作る前に失敗に気づくためです。
+`pnpm floci:smoke` は CI（Floci smoke test のジョブ）でも動きます。依存の更新は必ず対象になります。まとめたブランチで手元でも実行するのは、PR を作る前に失敗に気づくためです。
 
 CDK か `aws-cdk-lib` を更新するときは、テンプレートの違いも見ます。`main` とまとめたブランチのそれぞれで、`pnpm install --frozen-lockfile` の後に実行します。
 
