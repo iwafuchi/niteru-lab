@@ -7,7 +7,7 @@ description: Dependabot が作った PR を docs/dependabot.md の手順で仕�
 
 手順と判断の基準の正は [docs/dependabot.md](../../../docs/dependabot.md) です。このスキルは、その手順を**どの順で、どのコマンドで進め、どこで止まって人に聞くか**だけを決めます。基準が食い違ったら docs を正とし、このファイルを直します。
 
-自動マージの対象（[0006](../../../docs/decisions/0006-dependabot-auto-merge.md)：npm と Docker のマイナー・パッチ更新で、条件を満たすもの）は、このスキルでは扱いません。自動マージの仕組みがまだないうちは、それらも対象にします。
+自動マージが予約された PR（[0006](../../../docs/decisions/0006-dependabot-auto-merge.md)：npm と Docker のマイナー・パッチ更新で、条件を満たすもの）は、このスキルでは扱わない。`gh pr view <番号> --json autoMergeRequest` で予約の有無を確かめ、予約されていない PR だけを対象にする。予約されなかった理由は、PR の「Check eligibility」のログにある。
 
 ## 守ること
 

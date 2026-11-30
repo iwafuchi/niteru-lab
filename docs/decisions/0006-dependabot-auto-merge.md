@@ -23,8 +23,8 @@ Dependabot の PR は [docs/dependabot.md](../dependabot.md) の手順で確認�
 
 自動マージを予約する前に、ワークフローで次をすべて確かめる。
 
-- PR の作者が `dependabot[bot]` で、コミットもすべて Dependabot のもの
-- 更新の種類がマイナーかパッチ（`dependabot/fetch-metadata` で判定）。npm はまとめた PR で届くので、**含まれるすべての依存**がマイナーかパッチであること。まとめた PR で fetch-metadata が何を返すかは、作るときに確かめる
+- PR の作者が `dependabot[bot]` で、コミット（「Update branch」で入るマージコミットを除く）がすべて、GitHub が署名を検証した Dependabot のもの。git の作者のメールは偽装できるので使わない
+- 更新の種類がマイナーかパッチ。npm はまとめた PR で届くので、**含まれるすべての直接の依存とイメージ**がマイナーかパッチであること。`package.json` と `compose.yaml` の差分から自分で判定する（`dependabot/fetch-metadata` は使わない。サードパーティの Action を増やさず、まとめた PR で何を返すかに依存しないため）。タグが同じで digest だけが変わったイメージは、タグの付け替えの疑いがあるので対象にしない
 - 変わったファイルが、依存のファイル（`package.json`、`pnpm-lock.yaml`、`compose.yaml`）だけ
 - lockfile に、新しいパッケージが増えていない（版が変わるだけ）
 
@@ -48,6 +48,13 @@ Floci での動作確認は Docker の起動とイメージの取得を含むの
 - 自動マージのトークン（`GITHUB_TOKEN`）でのマージでは、main への push でほかのワークフローが動かない（GitHub の仕様）。Dev への自動デプロイを入れるときに、GitHub App のトークンに替える
 - main の保護は「main の最新を取り込むこと」を必須にしている。1 件マージされると、ほかの PR は遅れた状態になり、自動マージが止まる。Dependabot がどこまで自動で取り込み直すかは、動かして確かめる。止まり続けるなら、マージキューか、取り込み直しを自動にする方法を検討する
 - 問題が出たら、そのコミットを取り消す PR で戻す（rebase マージなので更新ごとに戻せる）
+
+### 実装
+
+- 判定は `scripts/dependabot-auto-merge.ts`（unit テストあり）、ワークフローは `.github/workflows/dependabot-auto-merge.yml`
+- ジョブを 2 つに分ける。判定のジョブは PR の依存を入れて動かすので、読み取りの権限だけにする（更新したパッケージが乗っ取られていても、書き込みの権限に届かない）。予約のジョブは、コードをチェックアウトせずに `gh pr merge --auto --rebase` だけを実行する
+- 条件を満たさなくなったら（人がコミットを足したなど）、予約を取り消す
+- リポジトリの設定で「Allow auto-merge」を有効にしておく
 
 ### 人と Claude Code の役割
 

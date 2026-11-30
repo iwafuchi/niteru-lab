@@ -1,0 +1,80 @@
+name: Dependabot auto-merge
+
+# Dependabot の npm と Docker のマイナー・パッチ更新を、条件を満たせば自動でマージする（docs/decisions/0006）。
+# マージそのものは、必須のチェックがすべて通った時点で GitHub が行う。
+# pull_request_target は使わない（PR 側のコードを、リポジトリの権限で動かしてしまうため）
+on:
+  pull_request:
+
+# 既定では何の権限も与えず、ジョブごとに必要な分だけ与える
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check eligibility
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # PR の依存（Dependabot が更新したもの）を入れて判定を動かすので、読み取りの権限だけにする
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      eligible: ${{ steps.check.outputs.eligible }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # マージ用のコミットとその 1 つ目の親（main）を比べるため、2 つ分を取る
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.3.0
+        with:
+          # mise 本体もローカルと同じバージョンに固定し、バイナリのチェックサムを検証する
+          version: 2026.11.4
+          sha256: 0296d9cba9324106d4e0962bb94a2072902f3658813aeb3b09504947bb8ddc2b
+      - run: pnpm install --frozen-lockfile
+      - id: check
+        run: pnpm exec tsx scripts/dependabot-auto-merge.ts
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          GH_TOKEN: ${{ github.token }}
+
+  enable:
+    name: Enable auto-merge
+    needs: check
+    if: needs.check.outputs.eligible == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # コードはチェックアウトせず、自動マージの予約だけをする
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - run: gh pr merge --auto --rebase "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}
+
+  disable:
+    name: Disable auto-merge
+    needs: check
+    # 人がコミットを足したなど、条件を満たさなくなったら予約を取り消す（予約がなければ何もしない）
+    if: needs.check.outputs.eligible != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - run: |
+          if [ "$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')" = true ]; then
+            gh pr merge --disable-auto "$PR_URL"
+          fi
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}
