@@ -54,6 +54,7 @@ Floci での動作確認は Docker の起動とイメージの取得を含むの
 - 判定は `scripts/dependabot-auto-merge.ts`（unit テストあり）、ワークフローは `.github/workflows/dependabot-auto-merge.yml`
 - ジョブを 2 つに分ける。判定のジョブは PR の依存を入れて動かすので、読み取りの権限だけにする（更新したパッケージが乗っ取られていても、書き込みの権限に届かない）。予約のジョブは、コードをチェックアウトせずに `gh pr merge --auto --rebase` だけを実行する
 - 条件を満たさなくなったら（人がコミットを足したなど）、予約を取り消す
+- 公開から 7 日待つことを CI で強制しているのは npm だけ（pnpm の `minimumReleaseAge`）。Docker は Dependabot の cooldown の設定に任せている。Dependabot のセキュリティ更新は cooldown を待たずに作られるので、Docker のセキュリティ更新は 7 日待たずに自動でマージされうる。セキュリティ修正は早く入れたいので、これは受け入れる
 - リポジトリの設定で「Allow auto-merge」を有効にしておく
 
 ### 人と Claude Code の役割
