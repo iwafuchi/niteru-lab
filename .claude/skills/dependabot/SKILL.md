@@ -72,21 +72,19 @@ pnpm floci:smoke
 
 元の PR を、マージで閉じられるように紐づける。GitHub は、PR の本文の閉じるキーワードで**別の PR のコメント**を指すと、マージしたときにその PR も閉じる（docs の手順 6 を参照。まだ検証中）。
 
-1. 元の PR ごとにコメントを書き、出力されたコメントの URL を控える
+1. CLAUDE.md の作業のループ（`pnpm check` と `/code-review`）を回してから、まとめた PR を作る。本文は [docs/pull-request.md](../../../docs/pull-request.md) のテンプレートに沿い、まとめた元の PR の番号、2 で判断したこと、4 の結果を書く
+2. 元の PR ごとにコメントを書き、出力されたコメントの URL を控える
 
    ```bash
-   gh pr comment <番号> --body "この更新は #<まとめた PR> でまとめてマージします。"
+   gh pr comment <元の PR の番号> --body "この更新は #<まとめた PR の番号> でまとめてマージします。"
    ```
 
-   まとめた PR の番号は作る前には分からないので、先に PR を作ってからコメントを書き、本文を `gh pr edit` で更新する
-
-2. まとめた PR の本文に、コメントごとに 1 行書く
+3. まとめた PR の本文に、コメントごとに 1 行を足して `gh pr edit <まとめた PR の番号> --body-file <ファイル>` で更新する
 
    ```text
-   Closes https://github.com/iwafuchi/niteru-lab/pull/<番号>#issuecomment-<ID>
+   Closes https://github.com/iwafuchi/niteru-lab/pull/<元の PR の番号>#issuecomment-<ID>
    ```
 
-3. 本文は [docs/pull-request.md](../../../docs/pull-request.md) のテンプレートに沿い、まとめた PR の番号、2 で判断したこと、4 の結果を書く。CLAUDE.md の作業のループ（`pnpm check` と `/code-review`）を回してから作る
 4. CI の成功を確かめて止まる
 
 ### 6. マージの後に片付ける
