@@ -19,6 +19,31 @@ npm パッケージ、GitHub Actions、`compose.yaml` の Docker イメージは
 - Dependabot の cooldown は更新する依存そのものにだけ効く。間接的な依存が公開 7 日以内の版に解決されると、CI の `pnpm install --frozen-lockfile` が `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` で失敗する。その場合は `minimumReleaseAgeExclude` で回避せず、7 日たってから Dependabot に作り直させる（PR の `@dependabot recreate`）
 - `mise.toml` のツール（Node.js・pnpm・gitleaks・shellcheck・lychee）と、CI で版と sha256 を固定しているもの（mise 本体、gh-actions-lock）は Dependabot の対象外です。手動で更新します。mise のツールを更新するときに、あわせて新しい版を確かめます。公開から 7 日たった版を選ぶのは同じですが、公式の配布元によるセキュリティリリース（例：Node.js の Security release）は 7 日を待たずに取り込みます。チェックサムが公式の値（`SHASUMS256.txt` など）と一致することを確かめ、待たなかった理由をコミットメッセージに書きます
 
+## 脆弱性の確認（Security watch）
+
+Dependabot が見ない依存（mise のツール、CI に固定したバイナリ、Floci）と、Dependabot のアラート（High と Critical）を、毎日 9:00（日本時間）にワークフロー `Security watch` が確かめます（[0007](decisions/0007-security-watch.md)）。固定している版に影響する脆弱性があると失敗し、ワークフローを作った人に GitHub が知らせます。手元でも実行できます。
+
+```bash
+GH_TOKEN=$(gh auth token) pnpm exec tsx scripts/security-watch.ts
+```
+
+失敗したら、ログ（または実行の Summary）に出る「直った版」へ更新します。公式の配布元のセキュリティリリースは 7 日を待たずに取り込みます（上の「更新」の節）。
+
+- 直った版がまだない、または影響しないと判断したものは、`.github/security-watch-ignore.json` に理由と期限を付けて書きます。期限を過ぎると再び失敗します。この一覧を変える PR は、人が確認します
+
+  ```json
+  [
+    {
+      "id": "GHSA-xxxx-xxxx-xxxx",
+      "reason": "直った版がまだない。影響する機能を使っていない",
+      "until": "2026-12-31"
+    }
+  ]
+  ```
+
+- 新しいツールを mise や CI に足したら、`scripts/security-watch.ts` の `TOOLS` に、勧告が公開される GitHub のリポジトリと、対象のパッケージの名前を足します。足し忘れると、テストと毎日の確認が失敗します
+- 公開リポジトリでは、60 日間動きがないと定期実行が自動で止まります。Actions の画面で `Security watch` が有効か、時々確かめます
+
 ## バージョンとチェックサムの固定
 
 `pnpm check`（`pnpm check:pins`）が、package.json の依存が完全に固定されていること、`packageManager` に sha512 があること、`compose.yaml` のイメージに digest があることを検査します。
