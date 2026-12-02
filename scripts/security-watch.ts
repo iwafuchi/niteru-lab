@@ -50,6 +50,9 @@ export const TOOLS: Record<string, { repository: string; packages: string[] }> =
   floci: { repository: "floci-io/floci", packages: ["floci/floci", "io.github.hectorvent:floci"] },
 };
 
+/** compose.yaml のイメージの名前と、TOOLS のツールの対応 */
+const IMAGE_TOOLS: Record<string, string> = { "floci/floci": "floci" };
+
 function numbers(version: string): number[] {
   return (version.replace(/^v/, "").split("-")[0] ?? "").split(".").map(Number);
 }
@@ -125,8 +128,11 @@ export function pinnedTools(files: {
     pinned.push({ tool: "gh-actions-lock", version, source: "workflows" });
   }
 
-  for (const [, tag = ""] of files.compose.matchAll(/image:\s*["']?floci\/floci:([^@"'\s]+)/g)) {
-    pinned.push({ tool: "floci", version: tag, source: "compose.yaml" });
+  // 知らないイメージはイメージの名前のまま返し、TOOLS にないので失敗させる（黙って素通りさせない）
+  for (const [, name = "", tag = ""] of files.compose.matchAll(
+    /^\s*image:\s*["']?([^:@"'\s]+):([^@"'\s]+)/gm,
+  )) {
+    pinned.push({ tool: IMAGE_TOOLS[name] ?? name, version: tag, source: "compose.yaml" });
   }
   return pinned;
 }
@@ -345,23 +351,28 @@ async function main(): Promise<void> {
     if (r.note !== undefined && !notes.includes(r.note)) notes.push(r.note);
   }
 
-  // npm と GitHub Actions は Dependabot が検出する。知らせを確実に届けるため、開いている High と Critical を含める
-  const alerts = alertsSchema.parse(
-    await getJson(
-      `https://api.github.com/repos/${repository}/dependabot/alerts?state=open&severity=high,critical&per_page=100`,
-      token,
-    ),
-  );
-  for (const a of alerts) {
-    findings.push({
-      id: a.security_advisory.ghsa_id,
-      tool: a.dependency.package.name,
-      version: a.security_vulnerability.vulnerable_version_range,
-      severity: a.security_advisory.severity,
-      summary: a.security_advisory.summary,
-      patched: a.security_vulnerability.first_patched_version?.identifier ?? null,
-      url: a.html_url,
-    });
+  // npm と GitHub Actions は Dependabot が検出する。知らせを確実に届けるため、開いている High と Critical を含める。
+  // アラートは main の状態なので、PR では使わない（直す PR まで失敗させないため。docs/decisions/0007）
+  if (process.env["GITHUB_EVENT_NAME"] === "pull_request") {
+    notes.push("PR では Dependabot のアラートを確かめない（アラートは main の状態のため）");
+  } else {
+    const alerts = alertsSchema.parse(
+      await getJson(
+        `https://api.github.com/repos/${repository}/dependabot/alerts?state=open&severity=high,critical&per_page=100`,
+        token,
+      ),
+    );
+    for (const a of alerts) {
+      findings.push({
+        id: a.security_advisory.ghsa_id,
+        tool: a.dependency.package.name,
+        version: a.security_vulnerability.vulnerable_version_range,
+        severity: a.security_advisory.severity,
+        summary: a.security_advisory.summary,
+        patched: a.security_vulnerability.first_patched_version?.identifier ?? null,
+        url: a.html_url,
+      });
+    }
   }
 
   const ignores = ignoresSchema.parse(JSON.parse(read(".github/security-watch-ignore.json")));

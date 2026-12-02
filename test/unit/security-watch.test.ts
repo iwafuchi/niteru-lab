@@ -67,6 +67,18 @@ describe("固定している版を集める", () => {
     ]);
   });
 
+  test("compose.yaml の知らないイメージも、イメージの名前をツールとして集める（情報源がなければ失敗させるため）", () => {
+    expect(
+      pinnedTools({
+        ...files,
+        compose: `${files.compose}  cache:\n    image: redis:7.4.0@sha256:def\n`,
+      }).filter((t) => t.source === "compose.yaml"),
+    ).toEqual([
+      { tool: "floci", version: "2.5.0", source: "compose.yaml" },
+      { tool: "redis", version: "7.4.0", source: "compose.yaml" },
+    ]);
+  });
+
   test("ワークフローで mise の版が食い違っていれば、両方を集める", () => {
     expect(
       pinnedTools({
