@@ -42,3 +42,4 @@
 | [0004](0004-aws-access-sso.md)        | 本物の AWS には IAM Identity Center で入り、Claude Code には diff までの権限だけを渡す | 採用 |
 | [0005](0005-deploy-with-actions.md)   | 本物の AWS へのデプロイは GitHub Actions（OIDC）で行う                                 | 採用 |
 | [0006](0006-dependabot-auto-merge.md) | Dependabot の npm と Docker のマイナー・パッチ更新を自動でマージする                   | 採用 |
+| [0007](0007-security-watch.md)        | Dependabot が見ない依存の脆弱性を、毎日の確認で知る                                    | 採用 |
