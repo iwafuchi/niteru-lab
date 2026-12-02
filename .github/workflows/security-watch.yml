@@ -1,0 +1,48 @@
+name: Security watch
+
+# Dependabot が見ない依存（mise のツール、CI に固定したバイナリ、Floci）と、Dependabot のアラート
+# （High と Critical）を確かめ、固定している版に影響する脆弱性があれば失敗する（docs/decisions/0007）。
+# 定期実行の失敗は、このワークフローを作った人に GitHub が知らせる
+on:
+  schedule:
+    # 毎日 9:00（日本時間）
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+  # 確かめる対象や仕組みを変えた PR でも動かす（必須のチェックにはまだしない）
+  pull_request:
+    paths:
+      - scripts/security-watch.ts
+      - .github/security-watch-ignore.json
+      - .github/workflows/**
+      - mise.lock
+      - mise.toml
+      - compose.yaml
+
+permissions:
+  contents: read
+  # Dependabot のアラートを読む
+  vulnerability-alerts: read
+
+env:
+  # CI では git hooks を設定しない（pnpm install の prepare で lefthook install が動くため）
+  LEFTHOOK: "0"
+
+jobs:
+  watch:
+    name: Security watch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.3.0
+        with:
+          # mise 本体もローカルと同じバージョンに固定し、バイナリのチェックサムを検証する
+          version: 2026.11.4
+          sha256: 0296d9cba9324106d4e0962bb94a2072902f3658813aeb3b09504947bb8ddc2b
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec tsx scripts/security-watch.ts
+        env:
+          # 各ツールのセキュリティ勧告と、このリポジトリの Dependabot のアラートを読む
+          GH_TOKEN: ${{ github.token }}
