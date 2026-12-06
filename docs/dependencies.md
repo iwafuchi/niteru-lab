@@ -21,7 +21,7 @@ npm パッケージ、GitHub Actions、`compose.yaml` の Docker イメージは
 
 ## 脆弱性の確認（Security watch）
 
-Dependabot が見ない依存（mise のツール、CI に固定したバイナリ、Floci）と、Dependabot のアラート（High と Critical）を、毎日 9:00（日本時間）にワークフロー `Security watch` が確かめます（[0007](decisions/0007-security-watch.md)）。固定している版に影響する脆弱性があると失敗し、ワークフローを作った人に GitHub が知らせます。手元でも実行できます。
+Dependabot が見ない依存（mise のツール、CI に固定したバイナリ、Floci）と、Dependabot のアラート（High と Critical）を、毎日 9:00（日本時間）にワークフロー `Security watch` が確かめます（[0007](decisions/0007-security-watch.md)）。固定している版に影響する脆弱性があると失敗し、ワークフローを作った人に GitHub が知らせます。PR と main への push でも動く必須のチェックなので、**脆弱性が残っている間は、どの PR も main にマージできません**。直す PR を先にマージします。Dependabot のアラートは、検査する版の lockfile とワークフローに影響する版が残っているかで判定するので、直す PR はアラートが開いたままでも通ります。手元でも実行できます。
 
 ```bash
 GH_TOKEN=$(gh auth token) pnpm exec tsx scripts/security-watch.ts

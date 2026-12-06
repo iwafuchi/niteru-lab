@@ -2,21 +2,18 @@ name: Security watch
 
 # Dependabot が見ない依存（mise のツール、CI に固定したバイナリ、Floci）と、Dependabot のアラート
 # （High と Critical）を確かめ、固定している版に影響する脆弱性があれば失敗する（docs/decisions/0007）。
-# 定期実行の失敗は、このワークフローを作った人に GitHub が知らせる
+# 定期実行の失敗は、このワークフローを作った人に GitHub が知らせる。PR では必須のチェックとして、
+# 脆弱性が残っている間はマージできない
 on:
   schedule:
     # 毎日 9:00（日本時間）
     - cron: "0 0 * * *"
   workflow_dispatch:
-  # 確かめる対象や仕組みを変えた PR でも動かす（必須のチェックにはまだしない）
+  # 必須のチェック。勧告は日々増えるので、どの PR でも「今のリポジトリに脆弱性が残っていないか」を
+  # 確かめ、残っている間は main にマージできないようにする（docs/decisions/0007）
   pull_request:
-    paths:
-      - scripts/security-watch.ts
-      - .github/security-watch-ignore.json
-      - .github/workflows/**
-      - mise.lock
-      - mise.toml
-      - compose.yaml
+  push:
+    branches: [main]
 
 permissions:
   contents: read
