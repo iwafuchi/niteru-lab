@@ -29,6 +29,13 @@ describe("影響範囲の判定", () => {
     expect(inRange(version, range)).toBe(expected);
   });
 
+  test.each([["3d3c42e5aac5ba805825da76410c181273ba90b1"], ["main"]])(
+    "版の形でない版（%s。コミットの SHA など）は、安全側に倒して「入る」とする",
+    (version) => {
+      expect(inRange(version, "< 7.0.2")).toBe(true);
+    },
+  );
+
   test.each([["latest"], ["*"], [""]])(
     "読めない範囲（%s）は、安全側に倒して「入る」とする",
     (range) => {
