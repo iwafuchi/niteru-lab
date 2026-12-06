@@ -5,6 +5,7 @@ import { appendFileSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
+import { lockPackages } from "./pnpm-lock";
 
 interface Pinned {
   tool: string;
@@ -250,7 +251,7 @@ const ignoresSchema = z.array(
 const alertsSchema = z.array(
   z.object({
     html_url: z.string(),
-    dependency: z.object({ package: z.object({ name: z.string() }) }),
+    dependency: z.object({ package: z.object({ ecosystem: z.string(), name: z.string() }) }),
     security_advisory: z.object({ ghsa_id: z.string(), severity: z.string(), summary: z.string() }),
     security_vulnerability: z.object({
       vulnerable_version_range: z.string(),
@@ -258,6 +259,54 @@ const alertsSchema = z.array(
     }),
   }),
 );
+
+const USES = /^\s*-?\s*uses:\s*["']?([\w.-]+\/[\w.-]+)[^@\s"']*@([^\s"'#]+)/gm;
+
+/** ワークフローで使っている Action と版。サブディレクトリの Action は、リポジトリの名前にまとめる */
+export function workflowActions(workflows: string[]): Map<string, Set<string>> {
+  const actions = new Map<string, Set<string>>();
+  for (const workflow of workflows) {
+    for (const [, name = "", version = ""] of workflow.matchAll(USES)) {
+      actions.set(name, (actions.get(name) ?? new Set()).add(version));
+    }
+  }
+  return actions;
+}
+
+/**
+ * Dependabot のアラートのうち、検査する版の中身（lockfile とワークフロー）に、まだ影響する版が
+ * 残っているもの。アラートの「開いている」は main の状態なので、範囲だけを使う。直す PR では版が
+ * 上がっているので見つからない。中身で判定できないエコシステムは、見落とさないよう見つかったことにする
+ */
+export function alertFindings(
+  alerts: unknown,
+  contents: { npm: Map<string, Set<string>>; actions: Map<string, Set<string>> },
+): Finding[] {
+  const findings: Finding[] = [];
+  for (const a of alertsSchema.parse(alerts)) {
+    const { ecosystem, name } = a.dependency.package;
+    const range = a.security_vulnerability.vulnerable_version_range;
+    const patched = a.security_vulnerability.first_patched_version?.identifier ?? null;
+    const known =
+      ecosystem === "npm" ? contents.npm : ecosystem === "actions" ? contents.actions : undefined;
+    const versions =
+      known === undefined
+        ? [range]
+        : [...(known.get(name) ?? [])].filter((v) => inRange(v, range) && !isPatched(v, patched));
+    for (const version of versions) {
+      findings.push({
+        id: a.security_advisory.ghsa_id,
+        tool: name,
+        version,
+        severity: a.security_advisory.severity,
+        summary: a.security_advisory.summary,
+        patched,
+        url: a.html_url,
+      });
+    }
+  }
+  return findings;
+}
 
 async function getJson(url: string, token: string | undefined): Promise<unknown> {
   const all: unknown[] = [];
@@ -288,11 +337,12 @@ async function main(): Promise<void> {
   const root = path.join(import.meta.dirname, "..");
   const read = (file: string) => readFileSync(path.join(root, file), "utf8");
   const workflowsDir = path.join(root, ".github/workflows");
+  const workflows = readdirSync(workflowsDir)
+    .filter((f) => f.endsWith(".yml"))
+    .map((f) => readFileSync(path.join(workflowsDir, f), "utf8"));
   const pinned = pinnedTools({
     miseLock: read("mise.lock"),
-    workflows: readdirSync(workflowsDir)
-      .filter((f) => f.endsWith(".yml"))
-      .map((f) => readFileSync(path.join(workflowsDir, f), "utf8")),
+    workflows,
     compose: read("compose.yaml"),
   });
   const token = process.env["GH_TOKEN"];
@@ -351,29 +401,17 @@ async function main(): Promise<void> {
     if (r.note !== undefined && !notes.includes(r.note)) notes.push(r.note);
   }
 
-  // npm と GitHub Actions は Dependabot が検出する。知らせを確実に届けるため、開いている High と Critical を含める。
-  // アラートは main の状態なので、PR では使わない（直す PR まで失敗させないため。docs/decisions/0007）
-  if (process.env["GITHUB_EVENT_NAME"] === "pull_request") {
-    notes.push("PR では Dependabot のアラートを確かめない（アラートは main の状態のため）");
-  } else {
-    const alerts = alertsSchema.parse(
+  // npm と GitHub Actions は Dependabot が検出する。知らせを確実に届けるため、開いている High と Critical を
+  // 含める。判定は検査する版の中身で行う（直す PR は通し、main ではアラートと同じ結果になる）
+  findings.push(
+    ...alertFindings(
       await getJson(
         `https://api.github.com/repos/${repository}/dependabot/alerts?state=open&severity=high,critical&per_page=100`,
         token,
       ),
-    );
-    for (const a of alerts) {
-      findings.push({
-        id: a.security_advisory.ghsa_id,
-        tool: a.dependency.package.name,
-        version: a.security_vulnerability.vulnerable_version_range,
-        severity: a.security_advisory.severity,
-        summary: a.security_advisory.summary,
-        patched: a.security_vulnerability.first_patched_version?.identifier ?? null,
-        url: a.html_url,
-      });
-    }
-  }
+      { npm: lockPackages(read("pnpm-lock.yaml")), actions: workflowActions(workflows) },
+    ),
+  );
 
   const ignores = ignoresSchema.parse(JSON.parse(read(".github/security-watch-ignore.json")));
   const result = applyIgnores(findings, ignores, new Date().toISOString().slice(0, 10));

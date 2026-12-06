@@ -1,10 +1,12 @@
 import { describe, expect, test } from "vitest";
 import {
   advisoryFindings,
+  alertFindings,
   applyIgnores,
   inRange,
   nodeFindings,
   pinnedTools,
+  workflowActions,
 } from "../../scripts/security-watch";
 
 describe("影響範囲の判定", () => {
@@ -255,5 +257,95 @@ describe("無視の一覧", () => {
   test("当たらない無視は、消し忘れとして返す", () => {
     const ignore = { id: "GHSA-zzzz-zzzz-zzzz", reason: "r", until: "2026-12-31" };
     expect(applyIgnores([], [ignore], "2026-12-02").unused).toEqual([ignore]);
+  });
+});
+
+function alert(ecosystem: string, name: string, range: string, patched: string | null) {
+  return {
+    html_url: "https://github.com/iwafuchi/niteru-lab/security/dependabot/1",
+    dependency: { package: { ecosystem, name } },
+    security_advisory: { ghsa_id: "GHSA-1111-2222-3333", severity: "high", summary: "bad" },
+    security_vulnerability: {
+      vulnerable_version_range: range,
+      first_patched_version: patched === null ? null : { identifier: patched },
+    },
+  };
+}
+
+describe("Dependabot のアラート（検査する版の中身で判定する）", () => {
+  const contents = {
+    npm: new Map([
+      ["hono", new Set(["4.13.18"])],
+      ["brace-expansion", new Set(["1.1.12", "2.0.2"])],
+    ]),
+    actions: new Map([["actions/checkout", new Set(["v7.0.1"])]]),
+  };
+
+  test("影響する版がまだ lockfile にあれば、見つかったことにする", () => {
+    expect(alertFindings([alert("npm", "hono", "< 4.13.20", "4.13.20")], contents)).toEqual([
+      {
+        id: "GHSA-1111-2222-3333",
+        tool: "hono",
+        version: "4.13.18",
+        severity: "high",
+        summary: "bad",
+        patched: "4.13.20",
+        url: "https://github.com/iwafuchi/niteru-lab/security/dependabot/1",
+      },
+    ]);
+  });
+
+  test("直す PR で版が上がっていれば、アラートが開いていても見つからない", () => {
+    expect(alertFindings([alert("npm", "hono", "< 4.13.18", "4.13.18")], contents)).toEqual([]);
+  });
+
+  test("パッケージが lockfile からなくなっていれば見つからない", () => {
+    expect(alertFindings([alert("npm", "left-pad", "< 2.0.0", "2.0.0")], contents)).toEqual([]);
+  });
+
+  test("同じパッケージの複数の版のうち、影響する版だけを見つける", () => {
+    expect(
+      alertFindings([alert("npm", "brace-expansion", "< 1.1.13", "1.1.13")], contents).map(
+        (f) => f.version,
+      ),
+    ).toEqual(["1.1.12"]);
+  });
+
+  test("範囲に上限がなくても、直った版以降なら見つからない", () => {
+    expect(alertFindings([alert("npm", "hono", ">= 4.0.0", "4.13.18")], contents)).toEqual([]);
+  });
+
+  test("GitHub Actions のアラートは、ワークフローで使っている版で判定する", () => {
+    expect(
+      alertFindings([alert("actions", "actions/checkout", "< 7.0.2", "7.0.2")], contents).map(
+        (f) => f.version,
+      ),
+    ).toEqual(["v7.0.1"]);
+    expect(
+      alertFindings([alert("actions", "actions/checkout", "< 7.0.1", "7.0.1")], contents),
+    ).toEqual([]);
+  });
+
+  test("中身で判定できないエコシステムのアラートは、見落とさないよう見つかったことにする", () => {
+    expect(alertFindings([alert("pip", "requests", "< 2.0.0", "2.0.0")], contents)).toEqual([
+      expect.objectContaining({ tool: "requests", version: "< 2.0.0" }),
+    ]);
+  });
+});
+
+describe("ワークフローで使っている Action と版", () => {
+  test("uses の名前と版を集める（サブディレクトリの Action は、リポジトリの名前にまとめる）", () => {
+    expect(
+      workflowActions([
+        "      - uses: actions/checkout@v7.0.1\n      - uses: jdx/mise-action@v5.3.0 # comment\n",
+        "    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.7.1\n",
+      ]),
+    ).toEqual(
+      new Map([
+        ["actions/checkout", new Set(["v7.0.1"])],
+        ["jdx/mise-action", new Set(["v5.3.0"])],
+        ["google/osv-scanner-action", new Set(["v2.7.1"])],
+      ]),
+    );
   });
 });

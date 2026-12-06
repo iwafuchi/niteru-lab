@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
+import { lockPackages } from "./pnpm-lock";
 
 export type UpdateType = "major" | "minor" | "patch" | "unknown";
 interface Change {
@@ -107,20 +108,9 @@ export function imageChanges(baseCompose: string, headCompose: string): Changes 
   };
 }
 
-const LOCK_PACKAGE = /^ {2}'?(@?[^@\s']+)@/;
-
 /** pnpm-lock.yaml のすべての文書の packages にあるパッケージの名前 */
 export function lockPackageNames(lock: string): Set<string> {
-  const names = new Set<string>();
-  let inPackages = false;
-  for (const line of lock.split("\n")) {
-    if (/^\S/.test(line)) inPackages = line === "packages:";
-    else if (inPackages) {
-      const name = LOCK_PACKAGE.exec(line)?.[1];
-      if (name !== undefined) names.add(name);
-    }
-  }
-  return names;
+  return new Set(lockPackages(lock).keys());
 }
 
 /** 自動マージを止める理由。空なら自動マージしてよい */

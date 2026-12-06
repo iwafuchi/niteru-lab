@@ -181,7 +181,7 @@ AWS_PROFILE=NiteruLabClaudeDiff pnpm cdk:aws diff       # Claude Code が使う�
 | push 時        | 型チェック、テスト、`cdk synth`                                                                                                                                                        |
 | PR を作る前    | `pnpm check`（整形の確認、Lint（コード、シェル、リンク）、型チェック、依存の固定、テスト、`cdk synth` と結果の検査）と、観点表によるセルフレビュー（[docs/review.md](docs/review.md)） |
 | CI（PR・main） | `pnpm check` と同じ検査、Floci での動作確認（`pnpm floci:smoke`。ドキュメントやテストだけの PR では省く）、秘密情報、コミットメッセージ。`main` へのマージには CI の成功が必須         |
-| 毎日           | 依存の脆弱性の確認（Security watch）。Dependabot が見ないツールとイメージ、Dependabot のアラート                                                                                       |
+| 毎日・PR       | 依存の脆弱性の確認（Security watch）。Dependabot が見ないツールとイメージ、Dependabot のアラート。PR では必須で、脆弱性が残っている間はマージできない                                  |
 
 ### ディレクトリ構成
 
