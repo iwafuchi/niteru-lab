@@ -75,6 +75,8 @@ const CONSTRAINT = /(>=|<=|>|<|=)?\s*v?(\d+(?:\.\d+)*)/g;
  * 読めない範囲は、見落とさないよう「入る」とする
  */
 export function inRange(version: string, range: string): boolean {
+  // コミットの SHA など、版の形でないものは比べられないので、見落とさないよう「入る」とする
+  if (numbers(version).some(Number.isNaN)) return true;
   return range.split("||").some((alternative) => {
     const constraints = [...alternative.matchAll(CONSTRAINT)];
     if (constraints.length === 0) return true;
