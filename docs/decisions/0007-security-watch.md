@@ -25,6 +25,8 @@ npm の依存と GitHub Actions は、Dependabot のアラートとセキュリ�
 | pnpm、mise、gitleaks、shellcheck、lychee、gh-actions-lock、Floci | 各ツールの GitHub のリポジトリのセキュリティ勧告（`GET /repos/{owner}/{repo}/security-advisories`）       | どれも GitHub で公開されている。コンテナイメージやバイナリのような、パッケージのエコシステムにない勧告（Floci の `-compat` イメージ、mise のバイナリなど）も含まれる |
 | npm の依存、GitHub Actions                                       | Dependabot のアラートのうち、開いている High と Critical（`GET /repos/{owner}/{repo}/dependabot/alerts`） | 検出は Dependabot に任せるが、アラートの知らせは各自の通知の設定に左右される。急ぎのものを見落とさないよう、ほかと同じ失敗で知らせる                                 |
 
+勧告に出るパッケージの名前は、ツールごとに「比べる対象」と「関係ない」に分けて書き、どちらにもない名前が出たら失敗させる。上流が名前を変えたときに、黙って見落とさないため（2026-12-11 追記：Floci の Maven のパッケージ名の変更で、勧告 3 件を見落としていたことから）。
+
 固定している版は、リポジトリのファイル（`mise.lock`、`.github/workflows/*.yml`、`compose.yaml`）から読む。勧告の影響範囲（`< 2026.10.14`、`>= 11.0.9 < 11.28.5` など）と比べて、影響を受けていれば見つかったことにする。
 
 ### 知らせ方
