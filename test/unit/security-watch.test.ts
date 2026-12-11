@@ -123,9 +123,10 @@ function advisory(
 describe("勧告の判定", () => {
   test("対象のパッケージの範囲に入っていれば、見つかったことにする", () => {
     expect(
-      advisoryFindings({ tool: "pnpm", version: "12.9.0", packages: ["pnpm", "@pnpm/exe"] }, [
-        advisory([{ name: "pnpm", range: ">= 12.0.0 <12.10.0", patched: "12.10.0" }]),
-      ]),
+      advisoryFindings(
+        { tool: "pnpm", version: "12.9.0", packages: ["pnpm", "@pnpm/exe"], unrelated: [] },
+        [advisory([{ name: "pnpm", range: ">= 12.0.0 <12.10.0", patched: "12.10.0" }])],
+      ),
     ).toEqual({
       findings: [
         {
@@ -138,13 +139,13 @@ describe("勧告の判定", () => {
           url: "https://github.com/pnpm/pnpm/security/advisories/GHSA-aaaa-bbbb-cccc",
         },
       ],
-      skippedPackages: [],
+      unknownPackages: [],
     });
   });
 
   test("範囲に上限がなくても、直った版以降なら見つからない（mise の勧告の書き方）", () => {
     expect(
-      advisoryFindings({ tool: "mise", version: "2026.11.4", packages: ["mise"] }, [
+      advisoryFindings({ tool: "mise", version: "2026.11.4", packages: ["mise"], unrelated: [] }, [
         advisory([{ name: "mise", range: ">= 2025.9.13", patched: "2026.10.0" }]),
       ]).findings,
     ).toEqual([]);
@@ -152,15 +153,20 @@ describe("勧告の判定", () => {
 
   test("直った版が別の系列だけなら、範囲に入る版は見つかったことにする", () => {
     expect(
-      advisoryFindings({ tool: "pnpm", version: "11.5.0", packages: ["@pnpm/exe"] }, [
-        advisory([{ name: "@pnpm/exe", range: ">=11.0.0 <11.28.8", patched: ">=10.34.8 <11.0.0" }]),
-      ]).findings,
+      advisoryFindings(
+        { tool: "pnpm", version: "11.5.0", packages: ["@pnpm/exe"], unrelated: [] },
+        [
+          advisory([
+            { name: "@pnpm/exe", range: ">=11.0.0 <11.28.8", patched: ">=10.34.8 <11.0.0" },
+          ]),
+        ],
+      ).findings,
     ).toHaveLength(1);
   });
 
   test("パッケージの名前がない範囲は、見落とさないよう対象とする", () => {
     expect(
-      advisoryFindings({ tool: "pnpm", version: "12.9.0", packages: ["pnpm"] }, [
+      advisoryFindings({ tool: "pnpm", version: "12.9.0", packages: ["pnpm"], unrelated: [] }, [
         advisory([{ name: "", range: "< 13.0.0" }]),
       ]).findings,
     ).toHaveLength(1);
@@ -168,31 +174,60 @@ describe("勧告の判定", () => {
 
   test("範囲の外なら見つからない", () => {
     expect(
-      advisoryFindings({ tool: "pnpm", version: "12.18.0", packages: ["pnpm"] }, [
+      advisoryFindings({ tool: "pnpm", version: "12.18.0", packages: ["pnpm"], unrelated: [] }, [
         advisory([{ name: "pnpm", range: ">= 12.0.0 <12.10.0" }]),
       ]).findings,
     ).toEqual([]);
   });
 
-  test("別のパッケージの範囲は使わず、名前をログ用に返す（mise の勧告に mise-sigstore が混ざる例）", () => {
+  test("関係ないと分かっているパッケージの範囲は使わない（mise の勧告に mise-sigstore が混ざる例）", () => {
     expect(
-      advisoryFindings({ tool: "mise", version: "2026.9.18", packages: ["mise"] }, [
-        advisory([
-          { name: "mise", range: ">= 2025.9.13", patched: "2026.10.0" },
-          { name: "mise-sigstore", range: ">= 0.1.0" },
-        ]),
-      ]),
+      advisoryFindings(
+        { tool: "mise", version: "2026.9.18", packages: ["mise"], unrelated: ["mise-sigstore"] },
+        [
+          advisory([
+            { name: "mise", range: ">= 2025.9.13", patched: "2026.10.0" },
+            { name: "mise-sigstore", range: ">= 0.1.0" },
+          ]),
+        ],
+      ),
     ).toEqual({
       findings: [
         expect.objectContaining({ id: "GHSA-aaaa-bbbb-cccc", tool: "mise", patched: "2026.10.0" }),
       ],
-      skippedPackages: ["mise-sigstore"],
+      unknownPackages: [],
     });
+    // 本体は直った版以降で、関係ないパッケージの範囲だけに当たる場合は、見つからない
+    expect(
+      advisoryFindings(
+        { tool: "mise", version: "2026.11.4", packages: ["mise"], unrelated: ["mise-sigstore"] },
+        [
+          advisory([
+            { name: "mise", range: ">= 2025.9.13", patched: "2026.10.0" },
+            { name: "mise-sigstore", range: ">= 0.1.0" },
+          ]),
+        ],
+      ).findings,
+    ).toEqual([]);
+  });
+
+  test("どちらの一覧にもないパッケージ名は、知らない名前として返す（上流が名前を変えたときに気づくため）", () => {
+    expect(
+      advisoryFindings(
+        {
+          tool: "floci",
+          version: "2.5.0",
+          packages: ["io.github.hectorvent:floci"],
+          unrelated: [],
+        },
+        [advisory([{ name: "io.floci:floci", range: "< 2.6.0", patched: "2.6.0" }])],
+      ),
+    ).toEqual({ findings: [], unknownPackages: ["io.floci:floci"] });
   });
 
   test("取り下げられた勧告は使わない", () => {
     expect(
-      advisoryFindings({ tool: "pnpm", version: "12.9.0", packages: ["pnpm"] }, [
+      advisoryFindings({ tool: "pnpm", version: "12.9.0", packages: ["pnpm"], unrelated: [] }, [
         advisory([{ name: "pnpm", range: "< 13.0.0" }], { withdrawn_at: "2026-11-01T00:00:00Z" }),
       ]).findings,
     ).toEqual([]);
