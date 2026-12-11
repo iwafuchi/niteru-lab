@@ -28,27 +28,59 @@ interface Ignore {
 }
 
 /**
- * ツールと、その勧告が公開される GitHub のリポジトリ、勧告の中で対象にするパッケージの名前。
- * 1 つの勧告に別のパッケージの範囲が混ざることがある（mise の勧告に mise-sigstore など）ため、名前で絞る
+ * ツールと、その勧告が公開される GitHub のリポジトリ、勧告の中のパッケージの名前の分類。
+ * 1 つの勧告に別のパッケージの範囲が混ざるので、名前で絞る。
+ * - packages：固定している版と比べるパッケージ
+ * - unrelated：関係ないと分かっているパッケージ（他の OS 向け、別のイメージ、版の番号が本体と違うライブラリ）
+ * どちらにもない名前が勧告に出たら失敗させる。上流が名前を変えたときに、黙って見落とさないため
  */
-export const TOOLS: Record<string, { repository: string; packages: string[] }> = {
+export const TOOLS: Record<
+  string,
+  { repository: string; packages: string[]; unrelated: string[] }
+> = {
   // mise は GitHub のリリースの単体の実行ファイルを入れるので、@pnpm/exe の勧告も対象
-  // （GitHub のリリースの pnpm-linux-x64 は、npm の @pnpm/linux-x64 と同じもの）
-  pnpm: { repository: "pnpm/pnpm", packages: ["pnpm", "@pnpm/exe", "@pnpm/linux-x64"] },
+  // （GitHub のリリースの pnpm-linux-x64 は、npm の @pnpm/linux-x64 と同じもの）。
+  // @pnpm/cafs は pnpm が中で使うライブラリで、版の番号が pnpm と違うので比べられない
+  pnpm: {
+    repository: "pnpm/pnpm",
+    packages: ["pnpm", "@pnpm/exe", "@pnpm/linux-x64"],
+    unrelated: [
+      "@pnpm/cafs",
+      "@pnpm/linux-arm64",
+      "@pnpm/linuxstatic-arm64",
+      "@pnpm/linuxstatic-x64",
+      "@pnpm/macos-arm64",
+      "@pnpm/macos-x64",
+      "@pnpm/win-arm64",
+      "@pnpm/win-x64",
+    ],
+  },
   gitleaks: {
     repository: "gitleaks/gitleaks",
     packages: ["gitleaks", "github.com/zricethezav/gitleaks/v8"],
+    unrelated: [],
   },
-  shellcheck: { repository: "koalaman/shellcheck", packages: ["shellcheck", "ShellCheck"] },
-  lychee: { repository: "lycheeverse/lychee", packages: ["lychee"] },
-  // jdx/mise は GitHub のリリースのバイナリ（CI はこれを入れる）
-  mise: { repository: "jdx/mise", packages: ["mise", "jdx/mise"] },
+  shellcheck: {
+    repository: "koalaman/shellcheck",
+    packages: ["shellcheck", "ShellCheck"],
+    unrelated: [],
+  },
+  lychee: { repository: "lycheeverse/lychee", packages: ["lychee"], unrelated: [] },
+  // jdx/mise は GitHub のリリースのバイナリ（CI はこれを入れる）。
+  // mise-sigstore は mise が中で使うライブラリで、版の番号が mise と違うので比べられない
+  mise: { repository: "jdx/mise", packages: ["mise", "jdx/mise"], unrelated: ["mise-sigstore"] },
   "gh-actions-lock": {
     repository: "github/gh-actions-lock",
     packages: ["gh-actions-lock", "github.com/github/gh-actions-lock"],
+    unrelated: [],
   },
-  // compose.yaml のイメージは -compat ではないので、その勧告（floci/floci (-compat container image)）は対象外
-  floci: { repository: "floci-io/floci", packages: ["floci/floci", "io.github.hectorvent:floci"] },
+  // Floci の Maven のパッケージは、2.6.0 から io.floci:floci に名前が変わった（旧 io.github.hectorvent:floci）。
+  // compose.yaml のイメージは -compat ではないので、-compat のイメージの勧告は対象外
+  floci: {
+    repository: "floci-io/floci",
+    packages: ["floci/floci", "io.floci:floci", "io.github.hectorvent:floci"],
+    unrelated: ["floci/floci (-compat container image)"],
+  },
 };
 
 /** compose.yaml のイメージの名前と、TOOLS のツールの対応 */
@@ -171,18 +203,18 @@ function isPatched(version: string, patched: string | null): boolean {
 
 /** リポジトリのセキュリティ勧告のうち、固定している版に影響するもの */
 export function advisoryFindings(
-  pinned: { tool: string; version: string; packages: string[] },
+  pinned: { tool: string; version: string; packages: string[]; unrelated: string[] },
   advisories: unknown,
-): { findings: Finding[]; skippedPackages: string[] } {
+): { findings: Finding[]; unknownPackages: string[] } {
   const findings: Finding[] = [];
-  const skipped = new Set<string>();
+  const unknown = new Set<string>();
   for (const advisory of advisoriesSchema.parse(advisories)) {
     if (advisory.withdrawn_at !== null) continue;
     const ours = (advisory.vulnerabilities ?? []).filter((v) => {
       const name = v.package?.name ?? "";
       // 名前のない範囲は、どのパッケージか分からないので、見落とさないよう対象にする
       if (name === "" || pinned.packages.includes(name)) return true;
-      skipped.add(name);
+      if (!pinned.unrelated.includes(name)) unknown.add(name);
       return false;
     });
     const hit = ours.find(
@@ -201,7 +233,7 @@ export function advisoryFindings(
       url: advisory.html_url,
     });
   }
-  return { findings, skippedPackages: [...skipped].toSorted() };
+  return { findings, unknownPackages: [...unknown].toSorted() };
 }
 
 const nodeIndexSchema = z.array(z.object({ version: z.string(), security: z.boolean() }));
@@ -351,9 +383,8 @@ async function main(): Promise<void> {
   const repository = process.env["GITHUB_REPOSITORY"] ?? "iwafuchi/niteru-lab";
 
   const findings: Finding[] = [];
-  const notes: string[] = [];
   const results = await Promise.all(
-    pinned.map(async (p): Promise<{ findings: Finding[]; note?: string }> => {
+    pinned.map(async (p): Promise<{ findings: Finding[] }> => {
       if (p.tool === "node") {
         return {
           findings: nodeFindings(
@@ -380,27 +411,29 @@ async function main(): Promise<void> {
         };
       }
       const result = advisoryFindings(
-        { ...p, packages: config.packages },
+        { ...p, packages: config.packages, unrelated: config.unrelated },
         await getJson(
           `https://api.github.com/repos/${config.repository}/security-advisories?state=published&per_page=100`,
           token,
         ),
       );
-      return {
-        findings: result.findings,
-        ...(result.skippedPackages.length > 0
-          ? {
-              note: `${p.tool}: 対象外のパッケージの勧告を飛ばした（${result.skippedPackages.join(", ")}）`,
-            }
-          : {}),
-      };
+      // 知らないパッケージ名は、上流が名前を変えた可能性がある。分類するまで失敗させる
+      const unknownFindings = result.unknownPackages.map((name) => ({
+        id: `unknown-package-${p.tool}-${name}`,
+        tool: p.tool,
+        version: p.version,
+        severity: "unknown",
+        summary: `勧告に知らないパッケージ名「${name}」がある。scripts/security-watch.ts の TOOLS の packages か unrelated に足す`,
+        patched: null,
+        url: `https://github.com/${config.repository}/security/advisories`,
+      }));
+      return { findings: [...result.findings, ...unknownFindings] };
     }),
   );
   for (const [i, r] of results.entries()) {
     const p = pinned[i];
     if (p !== undefined) console.log(`確かめた: ${p.tool} ${p.version}（${p.source}）`);
     findings.push(...r.findings);
-    if (r.note !== undefined && !notes.includes(r.note)) notes.push(r.note);
   }
 
   // npm と GitHub Actions は Dependabot が検出する。知らせを確実に届けるため、開いている High と Critical を
@@ -427,7 +460,6 @@ async function main(): Promise<void> {
     ),
     ...result.expired.map((i) => `- 無視の期限が切れた：${i.id}（${i.until}、${i.reason}）`),
     ...result.unused.map((i) => `- （注意）当たらない無視がある：${i.id}。消し忘れなら消す`),
-    ...notes.map((n) => `- （注意）${n}`),
   ];
   const failed = result.findings.length > 0 || result.expired.length > 0;
   lines.push("", failed ? "**影響する脆弱性がある。更新する**" : "影響する脆弱性はない");
