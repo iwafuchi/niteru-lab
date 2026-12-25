@@ -45,3 +45,4 @@
 | [0007](0007-security-watch.md)           | Dependabot が見ない依存の脆弱性を、毎日の確認で知る                                    | 採用 |
 | [0008](0008-github-security-features.md) | GitHub のシークレットスキャン・非公開の脆弱性報告・CodeQL を有効にする                 | 採用 |
 | [0009](0009-cdk-nag.md)                  | cdk-nag で、AWS の推奨から外れた設定を synth のときに止める                            | 採用 |
+| [0010](0010-betterleaks.md)              | 秘密情報の検査を gitleaks から betterleaks に置き換える                                | 採用 |

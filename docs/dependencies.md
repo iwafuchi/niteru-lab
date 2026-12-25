@@ -17,7 +17,7 @@ npm パッケージ、GitHub Actions、`compose.yaml` の Docker イメージは
 - マイナー・パッチ更新は 1 つの PR にまとめ、メジャー更新はパッケージごとに個別の PR になる
 - コミットメッセージは `build(deps): bump ...` / `ci(deps): bump ...` の形式で自動生成されます。body には更新内容（リリースノートへのリンクなど）が入るので、そのまま受け入れます
 - Dependabot の cooldown は更新する依存そのものにだけ効く。間接的な依存が公開 7 日以内の版に解決されると、CI の `pnpm install --frozen-lockfile` が `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` で失敗する。その場合は `minimumReleaseAgeExclude` で回避せず、7 日たってから Dependabot に作り直させる（PR の `@dependabot recreate`）
-- `mise.toml` のツール（Node.js・pnpm・gitleaks・shellcheck・lychee）と、CI で版と sha256 を固定しているもの（mise 本体、gh-actions-lock）は Dependabot の対象外です。手動で更新します。mise のツールを更新するときに、あわせて新しい版を確かめます。公開から 7 日たった版を選ぶのは同じですが、公式の配布元によるセキュリティリリース（例：Node.js の Security release）は 7 日を待たずに取り込みます。チェックサムが公式の値（`SHASUMS256.txt` など）と一致することを確かめ、待たなかった理由をコミットメッセージに書きます
+- `mise.toml` のツール（Node.js・pnpm・betterleaks・shellcheck・lychee）と、CI で版と sha256 を固定しているもの（mise 本体、gh-actions-lock）は Dependabot の対象外です。手動で更新します。mise のツールを更新するときに、あわせて新しい版を確かめます。公開から 7 日たった版を選ぶのは同じですが、公式の配布元によるセキュリティリリース（例：Node.js の Security release）は 7 日を待たずに取り込みます。チェックサムが公式の値（`SHASUMS256.txt` など）と一致することを確かめ、待たなかった理由をコミットメッセージに書きます
 
 ## 脆弱性の確認（Security watch）
 
@@ -56,7 +56,7 @@ GH_TOKEN=$(gh auth token) pnpm exec tsx scripts/security-watch.ts
 | ------------------------------------------------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
 | npm パッケージ                                   | `pnpm-lock.yaml`（integrity）                    | Dependabot、または `pnpm add -E`                                                                                       |
 | pnpm 本体                                        | `package.json` の `packageManager`（`+sha512.`） | 新しいバージョンの tarball の sha512 に書き換える                                                                      |
-| Node.js・pnpm・gitleaks・shellcheck・lychee      | `mise.lock`（`mise.toml` で `locked = true`）    | `mise.toml` の範囲内なら `mise lock <tool> --bump --platform linux-x64`。範囲を変えるなら先に `mise.toml` を書き換える |
+| Node.js・pnpm・betterleaks・shellcheck・lychee   | `mise.lock`（`mise.toml` で `locked = true`）    | `mise.toml` の範囲内なら `mise lock <tool> --bump --platform linux-x64`。範囲を変えるなら先に `mise.toml` を書き換える |
 | mise 本体（CI）                                  | `ci.yml` の `version` と `sha256`                | リリースの `SHASUMS256.txt` から `linux-x64` のバイナリの値を写す                                                      |
 | gh-actions-lock（CI での `actions.lock` の検証） | `ci.yml` の `VERSION` と `SHA256`                | リリース（immutable）の `linux-amd64` の digest を写す                                                                 |
 | GitHub Actions                                   | `.github/workflows/actions.lock`（コミット SHA） | Dependabot（lockfile も同じ PR で更新される）。ワークフローに Action を追加したら `gh actions-lock`                    |

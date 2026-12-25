@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { stackFor } from "../../infra/lib/targets";
 
-// 本物のアカウント ID をファイルに直接書くと gitleaks に検出されるため、実行時に組み立てる
+// 本物のアカウント ID をファイルに直接書くと betterleaks に検出されるため、実行時に組み立てる
 const ACCOUNT = ["1234", "5678", "9012"].join("");
 
 describe("デプロイ先からスタックを決める", () => {

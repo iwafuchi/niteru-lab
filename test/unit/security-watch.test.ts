@@ -50,8 +50,8 @@ describe("固定している版を集める", () => {
       "lockfile_version = 4",
       '[[tools."github:lycheeverse/lychee"]]',
       'version = "0.24.2"',
-      "[[tools.gitleaks]]",
-      'version = "8.30.1"',
+      "[[tools.betterleaks]]",
+      'version = "2.0.3"',
       "[[tools.node]]",
       'version = "24.22.3"',
       "[[tools.pnpm]]",
@@ -67,7 +67,7 @@ describe("固定している版を集める", () => {
   test("mise.lock、ワークフロー、compose.yaml から、ツールと版を集める", () => {
     expect(pinnedTools(files)).toEqual([
       { tool: "lychee", version: "0.24.2", source: "mise.lock" },
-      { tool: "gitleaks", version: "8.30.1", source: "mise.lock" },
+      { tool: "betterleaks", version: "2.0.3", source: "mise.lock" },
       { tool: "node", version: "24.22.3", source: "mise.lock" },
       { tool: "pnpm", version: "12.18.0", source: "mise.lock" },
       { tool: "mise", version: "2026.11.4", source: "workflows" },

@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { z } from "zod";
 import { GitHubOidcStack } from "../../infra/lib/github-oidc-stack";
 
-// 本物のアカウント ID をファイルに直接書くと gitleaks に検出されるため、実行時に組み立てる
+// 本物のアカウント ID をファイルに直接書くと betterleaks に検出されるため、実行時に組み立てる
 const ACCOUNT = ["1234", "5678", "9012"].join("");
 const REGION = "ap-northeast-1";
 const ISSUER = "token.actions.githubusercontent.com";
