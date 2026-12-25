@@ -30,6 +30,37 @@ describe("NiteruLabStack", () => {
     template.resourcePropertiesCountIs("AWS::Lambda::Permission", { Principal: "*" }, 0);
   });
 
+  test("Lambda のロールは、自分のロググループへの書き込みだけを許す", () => {
+    const [logGroupId] = Object.keys(template.findResources("AWS::Logs::LogGroup"));
+    template.resourceCountIs("AWS::IAM::Role", 1);
+    template.hasResourceProperties("AWS::IAM::Role", {
+      ManagedPolicyArns: Match.absent(),
+      Policies: Match.absent(),
+    });
+    template.resourceCountIs("AWS::IAM::Policy", 1);
+    template.hasResourceProperties("AWS::IAM::Policy", {
+      PolicyDocument: {
+        Statement: [
+          {
+            Effect: "Allow",
+            Action: ["logs:CreateLogStream", "logs:PutLogEvents"],
+            Resource: { "Fn::GetAtt": [logGroupId, "Arn"] },
+          },
+        ],
+      },
+    });
+    template.hasResourceProperties("AWS::Lambda::Function", {
+      LoggingConfig: { LogGroup: { Ref: logGroupId } },
+    });
+  });
+
+  test("ログは 30 日で消え、スタックを消したら一緒に消える", () => {
+    template.hasResource("AWS::Logs::LogGroup", {
+      Properties: { RetentionInDays: 30 },
+      DeletionPolicy: "Delete",
+    });
+  });
+
   test("Function URL を出力する", () => {
     template.hasOutput("FunctionUrl", { Value: Match.anyValue() });
   });

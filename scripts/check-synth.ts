@@ -1,7 +1,7 @@
-// cdk synth の結果から、外部にデータを送らない設定が効いているかを検査する（pnpm synth の後に実行）。
+// cdk synth の結果から、外部にデータを送らない設定と cdk-nag の検査が効いているかを検査する（pnpm synth の後に実行）。
 // 設定（cdk.json）を読むのではなく結果を見るのは、設定の書き場所を誤っても気づけるようにするため
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
@@ -51,6 +51,30 @@ export function templateFilesOf(manifest: unknown): {
   };
 }
 
+/** cdk-nag の結果（validation-report.json）。infra/lib/nag.ts で足したルール集がそろっているかを見る */
+const NAG_PACKS = ["AwsSolutions", "Serverless"];
+const validationReportSchema = z.object({
+  pluginReports: z.array(
+    z.looseObject({
+      pluginName: z.string(),
+      violations: z.array(z.looseObject({ ruleName: z.string() })),
+    }),
+  ),
+});
+
+/**
+ * cdk-nag が動いたことと、許容していない指摘がないことを確かめる。
+ * エラーの指摘では synth 自体が失敗するが、警告では失敗しないため、ここで止める
+ */
+export function findNagViolations(report: unknown): string[] {
+  const reports = report === undefined ? [] : validationReportSchema.parse(report).pluginReports;
+  return NAG_PACKS.flatMap((pack) => {
+    const found = reports.find((r) => r.pluginName === pack);
+    if (found === undefined) return [`cdk-nag のルール集 ${pack} の結果がない（infra/lib/nag.ts）`];
+    return found.violations.map((v) => `cdk-nag の指摘 ${v.ruleName} が残っている`);
+  });
+}
+
 export function findSynthViolations(input: {
   templates: Record<string, unknown>;
   telemetryStatus: string;
@@ -91,7 +115,12 @@ function readTemplates(assemblyDir: string, prefix = ""): Record<string, unknown
 }
 
 function main(): void {
-  const templates = readTemplates(path.join(import.meta.dirname, "..", "cdk.out"));
+  const assemblyDir = path.join(import.meta.dirname, "..", "cdk.out");
+  const templates = readTemplates(assemblyDir);
+  const reportFile = path.join(assemblyDir, "validation-report.json");
+  const report: unknown = existsSync(reportFile)
+    ? JSON.parse(readFileSync(reportFile, "utf8"))
+    : undefined;
   // CDK の CLI は状態を標準エラー出力に書くため、両方をまとめて見る
   const status = spawnSync("cdk", ["cli-telemetry", "--status"], { encoding: "utf8" });
   if (status.error) throw status.error;
@@ -100,7 +129,10 @@ function main(): void {
   }
   const telemetryStatus = `${status.stdout}${status.stderr}`;
 
-  const violations = findSynthViolations({ templates, telemetryStatus });
+  const violations = [
+    ...findSynthViolations({ templates, telemetryStatus }),
+    ...findNagViolations(report),
+  ];
   if (violations.length > 0) {
     console.error(
       ["cdk synth の結果に違反があります:", ...violations.map((v) => `- ${v}`)].join("\n"),
