@@ -70,7 +70,7 @@ pnpm floci:smoke
 
 ### 5. PR を作る
 
-元の PR を、マージで閉じられるように紐づける。GitHub は、PR の本文の閉じるキーワードで**別の PR のコメント**を指すと、マージしたときにその PR も閉じる（docs の手順 6 を参照。まだ検証中）。
+元の PR を、マージで閉じられるように紐づける。GitHub は、PR の本文の閉じるキーワードで**別の PR のコメント**を指すと、マージしたときにその PR も閉じる（docs の手順 5 を参照）。
 
 1. CLAUDE.md の作業のループ（`pnpm check` と `/code-review`）を回してから、まとめた PR を作る。本文は [docs/pull-request.md](../../../docs/pull-request.md) のテンプレートに沿い、まとめた元の PR の番号、2 で判断したこと、4 の結果を書く
 2. 元の PR ごとにコメントを書き、出力されたコメントの URL を控える
@@ -79,7 +79,13 @@ pnpm floci:smoke
    gh pr comment <元の PR の番号> --body "この更新は #<まとめた PR の番号> でまとめてマージします。"
    ```
 
-3. まとめた PR の本文に、コメントごとに 1 行を足して `gh pr edit <まとめた PR の番号> --body-file <ファイル>` で更新する
+3. まとめた PR の本文に、コメントごとに 1 行を足して更新する。`gh pr edit` は、古い gh（2.45）では Projects (classic) のエラーで失敗し、本文が変わらないので、API を使う
+
+   ```bash
+   gh api -X PATCH repos/iwafuchi/niteru-lab/pulls/<まとめた PR の番号> -F body=@<ファイル> --jq .body
+   ```
+
+   出力に、次の行があることを確かめる
 
    ```text
    Closes https://github.com/iwafuchi/niteru-lab/pull/<元の PR の番号>#issuecomment-<ID>
@@ -95,6 +101,6 @@ pnpm floci:smoke
 gh pr list --author app/dependabot
 ```
 
-- 元の PR が**閉じていれば**、コメントを指す方法が効いたということ。初めて確かめたときは、docs の手順 6 の「検証中」を外す PR を作る
-- **開いたままなら**、`main` に同じ変更が入っていることを確かめてから閉じる（docs の手順 6）。方法が効かなかったことを報告し、docs とこのスキルを直す
+- 元の PR は、マージと同時に閉じているはず
+- **開いたままなら**、まとめた PR の本文に `Closes` の行があるかを確かめ、`main` に同じ変更が入っていることを確かめてから閉じる（docs の手順 6）。行があるのに閉じなかったら、報告して、docs とこのスキルを直す
 - 手元の `main` を最新にし、まとめたブランチを削除する（中身が `main` に入っていることを `git cherry main <ブランチ>` で確かめてから）

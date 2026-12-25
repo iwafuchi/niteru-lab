@@ -91,7 +91,7 @@ Lambda のコードのハッシュ（`S3Key` と `aws:asset:path`）だけが違
 
 [pull-request.md](pull-request.md) と [review.md](review.md) に従います。本文には、まとめた PR の番号、2 で判断したこと、4 の結果を書きます。
 
-元の PR がマージで閉じるように、元の PR ごとにコメントを書き、まとめた PR の本文に `Closes <そのコメントの URL>` を 1 行ずつ書きます。GitHub の資料には、閉じるキーワードで別の PR のコメントを指すと、マージしたときにその PR も閉じると書かれています（[Linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)）。キーワードが効くのは、`main` に向けた PR だけです。**この方法はまだ検証中です**（6 で確かめます）。CI の成功を確認し、**マージはリポジトリの持ち主が行います**。
+元の PR がマージで閉じるように、元の PR ごとにコメントを書き、まとめた PR の本文に `Closes <そのコメントの URL>` を 1 行ずつ書きます。GitHub の資料には、閉じるキーワードで別の PR のコメントを指すと、マージしたときにその PR も閉じると書かれています（[Linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)）。キーワードが効くのは、`main` に向けた PR だけです。この方法が効くことは、2026-12-25 に #49 で確かめました（マージの 1 秒後に #46 が閉じた）。CI の成功を確認し、**マージはリポジトリの持ち主が行います**。
 
 ## 6. 片付ける
 
@@ -101,7 +101,7 @@ Lambda のコードのハッシュ（`S3Key` と `aws:asset:path`）だけが違
 gh pr list --author app/dependabot
 ```
 
-5 のコメントを指す方法が効いていれば、元の PR は閉じています。効いていなければ、元の PR は**すぐには**閉じません（2026-11-30 に、コメントを指さずにまとめた #28 のマージから数時間たっても、#26 と #27 は開いたままだった。Dependabot が次に更新を確かめるときに閉じるかは確かめていない）。`main` に同じ版が入っていることを確かめてから閉じます。
+5 の `Closes` の行があれば、元の PR はマージと同時に閉じ、ブランチも Dependabot が消します。残っていたら、`Closes` の行が抜けていないかを確かめます（2026-11-30 に、この行なしでまとめた #28 のマージから数時間たっても、#26 と #27 は開いたままだった）。`main` に同じ版が入っていることを確かめてから閉じます。
 
 ```bash
 gh pr close <番号> --comment "まとめた PR でマージ済みのため閉じます"
