@@ -1,7 +1,16 @@
 import path from "node:path";
-import { CfnOutput, Duration, Stack, type StackProps } from "aws-cdk-lib";
+import {
+  CfnOutput,
+  Duration,
+  RemovalPolicy,
+  Stack,
+  type StackProps,
+  Validations,
+} from "aws-cdk-lib";
+import { Role, ServicePrincipal } from "aws-cdk-lib/aws-iam";
 import { FunctionUrlAuthType, Runtime } from "aws-cdk-lib/aws-lambda";
 import { NodejsFunction, OutputFormat } from "aws-cdk-lib/aws-lambda-nodejs";
+import { LogGroup, RetentionDays } from "aws-cdk-lib/aws-logs";
 import type { Construct } from "constructs";
 
 // Lambda の中で kuromoji の辞書を置く場所（デプロイパッケージは /var/task に展開される）
@@ -11,7 +20,21 @@ export class NiteruLabStack extends Stack {
   constructor(scope: Construct, id: string, props?: StackProps) {
     super(scope, id, props);
 
+    // Lambda に自動で作らせると、ログが無期限に残り、スタックを消しても残る
+    const logGroup = new LogGroup(this, "ApiLogGroup", {
+      retention: RetentionDays.ONE_MONTH,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+    // 標準のロールは、アカウント内のすべてのロググループに書ける管理ポリシーを使う。
+    // 自分のロググループへの書き込みだけを許す
+    const role = new Role(this, "ApiRole", {
+      assumedBy: new ServicePrincipal("lambda.amazonaws.com"),
+    });
+    logGroup.grantWrite(role);
+
     const api = new NodejsFunction(this, "ApiFunction", {
+      role,
+      logGroup,
       entry: path.join(import.meta.dirname, "../../src/lambda.ts"),
       handler: "handler",
       runtime: Runtime.NODEJS_24_X,
@@ -37,6 +60,26 @@ export class NiteruLabStack extends Stack {
         },
       },
     });
+
+    // cdk-nag の指摘のうち、理由があって従わないもの（docs/decisions/0009）
+    Validations.of(api).acknowledge(
+      ...["AwsSolutions::AwsSolutions-L1", "Serverless::Serverless-LambdaLatestVersion"].map(
+        (rule) => ({
+          id: rule,
+          reason:
+            "Node.js 24 はサポート中の LTS で、手元と CI の版もそろえている。上げるときはまとめて上げる",
+        }),
+      ),
+      {
+        id: "Serverless::Serverless-LambdaDLQ",
+        reason: "DLQ は非同期の呼び出しにだけ効く。この関数は Function URL から同期で呼ばれる",
+      },
+      {
+        id: "Serverless::Serverless-LambdaTracing",
+        reason:
+          "今は関数が 1 つで、ほかのサービスを呼ばない。外部の API を呼ぶようになったら見直す",
+      },
+    );
 
     // 非公開の API にするため、IAM 認証（SigV4 の署名）を必須にする
     const url = api.addFunctionUrl({ authType: FunctionUrlAuthType.AWS_IAM });
