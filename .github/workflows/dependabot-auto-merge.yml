@@ -38,8 +38,8 @@ jobs:
       - uses: jdx/mise-action@v5.5.0
         with:
           # mise 本体もローカルと同じバージョンに固定し、バイナリのチェックサムを検証する
-          version: 2026.11.4
-          sha256: 0296d9cba9324106d4e0962bb94a2072902f3658813aeb3b09504947bb8ddc2b
+          version: 2026.12.17
+          sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
       - run: pnpm install --frozen-lockfile
       - id: check
         run: pnpm exec tsx scripts/dependabot-auto-merge.ts
