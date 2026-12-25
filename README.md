@@ -166,6 +166,13 @@ AWS_PROFILE=AdministratorAccess pnpm cdk:aws deploy NiteruLab-GitHubOidc # ス�
 aws sso logout                                                          # 管理者のトークンを手元に残さない
 ```
 
+GitHub Actions がロールの ARN を組み立てられるよう、アカウント ID を GitHub のシークレットに登録します（管理者でログインしている間に実行する。値は画面に出ません）。Dependabot の PR は別のシークレットを読むので、両方に登録します。
+
+```bash
+aws sts get-caller-identity --profile AdministratorAccess --query Account --output text | gh secret set AWS_ACCOUNT_ID
+aws sts get-caller-identity --profile AdministratorAccess --query Account --output text | gh secret set AWS_ACCOUNT_ID --app dependabot
+```
+
 ```bash
 aws sso login --sso-session claude
 AWS_PROFILE=NiteruLabClaudeDiff pnpm cdk:aws diff       # Claude Code が使う。--method template が付く
@@ -175,13 +182,14 @@ AWS_PROFILE=NiteruLabClaudeDiff pnpm cdk:aws diff       # Claude Code が使う�
 
 同じ検査をローカルと CI の両方で実行します。ローカルの git hooks は `--no-verify` で飛ばせるため、CI が最終的なガードです。
 
-| タイミング     | 検査                                                                                                                                                                                   |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| コミット時     | 秘密情報と AWS のアカウント ID（gitleaks）、整形、Lint、コミットメッセージ（commitlint）                                                                                               |
-| push 時        | 型チェック、テスト、`cdk synth`                                                                                                                                                        |
-| PR を作る前    | `pnpm check`（整形の確認、Lint（コード、シェル、リンク）、型チェック、依存の固定、テスト、`cdk synth` と結果の検査）と、観点表によるセルフレビュー（[docs/review.md](docs/review.md)） |
-| CI（PR・main） | `pnpm check` と同じ検査、Floci での動作確認（`pnpm floci:smoke`。ドキュメントやテストだけの PR では省く）、秘密情報、コミットメッセージ。`main` へのマージには CI の成功が必須         |
-| 毎日・PR       | 依存の脆弱性の確認（Security watch）。Dependabot が見ないツールとイメージ、Dependabot のアラート。PR では必須で、脆弱性が残っている間はマージできない                                  |
+| タイミング     | 検査                                                                                                                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| コミット時     | 秘密情報と AWS のアカウント ID（gitleaks）、整形、Lint、コミットメッセージ（commitlint）                                                                                                          |
+| push 時        | 型チェック、テスト、`cdk synth`                                                                                                                                                                   |
+| PR を作る前    | `pnpm check`（整形の確認、Lint（コード、シェル、リンク）、型チェック、依存の固定、テスト、`cdk synth` と結果の検査）と、観点表によるセルフレビュー（[docs/review.md](docs/review.md)）            |
+| CI（PR・main） | `pnpm check` と同じ検査、Floci での動作確認（`pnpm floci:smoke`。ドキュメントやテストだけの PR では省く）、秘密情報、コミットメッセージ。`main` へのマージには CI の成功が必須                    |
+| PR             | デプロイ済みの Dev との差分の有無（CDK diff）。`infra/`・`src/`・依存などが変わった PR だけで動き、必須ではない。中身は公開のログに出さない（[0005](docs/decisions/0005-deploy-with-actions.md)） |
+| 毎日・PR       | 依存の脆弱性の確認（Security watch）。Dependabot が見ないツールとイメージ、Dependabot のアラート。PR では必須で、脆弱性が残っている間はマージできない                                             |
 
 ### ディレクトリ構成
 
@@ -198,7 +206,7 @@ src/
 infra/
 ├─ bin/app.ts     CDK アプリ（デプロイ先を選ぶ。判定は lib/targets.ts）
 └─ lib/           スタックの定義（API と、GitHub Actions 用の OIDC のロール）
-scripts/          Floci の停止と動作確認、CDK を Floci と本物の AWS に向ける実行、依存の固定と synth の結果の検査
+scripts/          Floci の停止と動作確認、CDK を Floci と本物の AWS に向ける実行、CI での差分の確認、依存の固定と synth の結果の検査
 test/
 ├─ unit/          純粋な関数のテスト
 ├─ integration/   辞書や HTTP 層を組み合わせたテスト
