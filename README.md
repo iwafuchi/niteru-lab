@@ -36,7 +36,7 @@ flowchart LR
 
 | 要素       | 使用技術                                                           |
 | ---------- | ------------------------------------------------------------------ |
-| API        | TypeScript、[Hono](https://hono.dev/)（`hono/aws-lambda`）         |
+| API        | TypeScript、[Hono](https://hono.dev/)（`@hono/aws-lambda`）        |
 | 形態素解析 | [kuromoji.js](https://github.com/takuyaa/kuromoji.js)              |
 | 実行環境   | AWS Lambda（Node.js 24）+ Function URL（IAM 認証のみ、非公開）     |
 | データ     | S3（フレーズデータ）、SSM Parameter Store SecureString（API キー） |

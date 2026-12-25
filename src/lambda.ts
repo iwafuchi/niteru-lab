@@ -1,5 +1,5 @@
 // AWS Lambda 用のエントリポイント（CDK の NodejsFunction からデプロイする）
-import { handle } from "hono/aws-lambda";
+import { handle } from "@hono/aws-lambda";
 import { app } from "./app";
 import { loadTokenizer } from "./tokenizer";
 
