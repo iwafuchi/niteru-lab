@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { findSynthViolations, templateFilesOf } from "../../scripts/check-synth";
+import { findNagViolations, findSynthViolations, templateFilesOf } from "../../scripts/check-synth";
 
 const TELEMETRY_DISABLED =
   "CLI Telemetry is disabled. See https://docs.aws.amazon.com/cdk/v2/guide/cli-telemetry.html for ways to enable.";
@@ -99,5 +99,40 @@ describe("cdk.out の manifest.json から検査するテンプレートを決�
         },
       }),
     ).toEqual({ templateFiles: [], nestedAssemblies: ["assembly-Dev"] });
+  });
+});
+
+/** cdk-nag のルール集 1 つ分の結果 */
+const pack = (pluginName: string, ...rules: string[]) => ({
+  pluginName,
+  conclusion: "success",
+  violations: rules.map((ruleName) => ({ ruleName, severity: "warning" })),
+  // 理由を書いて許容した指摘は、別の欄に入る
+  suppressedViolations: [{ ruleName: "AwsSolutions-L1", reason: "理由" }],
+});
+
+describe("cdk-nag の結果の検査", () => {
+  test("2 つのルール集が動き、残った指摘がなければ違反はない", () => {
+    const report = { pluginReports: [pack("AwsSolutions"), pack("Serverless")] };
+    expect(findNagViolations(report)).toEqual([]);
+  });
+
+  test("警告の指摘でも、許容していなければ違反になる（synth は警告では失敗しない）", () => {
+    const report = {
+      pluginReports: [pack("AwsSolutions"), pack("Serverless", "Serverless-LambdaTracing")],
+    };
+    expect(findNagViolations(report)).toEqual([
+      "cdk-nag の指摘 Serverless-LambdaTracing が残っている",
+    ]);
+  });
+
+  test("ルール集が外れていたら違反になる", () => {
+    expect(findNagViolations({ pluginReports: [pack("AwsSolutions")] })).toEqual([
+      "cdk-nag のルール集 Serverless の結果がない（infra/lib/nag.ts）",
+    ]);
+  });
+
+  test("結果のファイルがなければ違反になる", () => {
+    expect(findNagViolations(undefined)).toHaveLength(2);
   });
 });
