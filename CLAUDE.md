@@ -43,7 +43,7 @@ PR を作る前に、指摘がなくなるまで次を繰り返す（詳しく�
 ## Claude Code が守ること
 
 - **マージはユーザーが行う**。PR を作ったら CI の成功を確認して止まる
-- 本物の AWS には `NiteruLabClaudeDiff` のプロファイルでだけ触れる。できるのは `cdk diff --method template` までで、bootstrap と deploy はユーザーが行う。出力のアカウント ID は伏せて表示する
+- 本物の AWS には `NiteruLabClaudeDiff` のプロファイルでだけ触れる。できるのは `cdk diff --method template` までで、bootstrap と deploy（Deploy ワークフローの起動を含む）はユーザーが行う。出力のアカウント ID は伏せて表示する
 - 強制 push で履歴を書き換えない。PR の修正は追加のコミットで行う
 - 「Step N」のような作業手順の番号は、コミットメッセージやコードのコメントに使わない
 - 設計や技術選定で判断したことは `docs/decisions/` に記録する。判断を変えるときは既存の記録を確認し、新しい記録で置き換える

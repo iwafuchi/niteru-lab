@@ -1,0 +1,55 @@
+name: Deploy
+
+# main の内容を、本物の AWS の Dev にデプロイする（docs/decisions/0005）。
+# 手動で起動する。流れが安定したら、main への push で自動にする
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # AWS のロールを引き受けるための OIDC のトークンを発行する
+  id-token: write
+
+# 同時に 2 つは動かさない。途中で取り消すとスタックの更新が中途半端に残るので、後の実行を待たせる
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+env:
+  # CI では git hooks を設定しない
+  LEFTHOOK: "0"
+
+jobs:
+  dev:
+    name: Deploy to Dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # deploy 用のロールは、この Environment のトークンだけを受け付ける。Environment は main からしか使えない
+    environment: dev
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.6.2
+        with:
+          # mise 本体もローカルと同じバージョンに固定し、バイナリのチェックサムを検証する
+          version: 2026.12.17
+          sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
+      - run: pnpm install --frozen-lockfile
+
+      # AWS へのログインに公式の Action を使わない理由は docs/decisions/0005
+      - name: Get an OIDC token
+        run: |
+          token=$(curl --silent --show-error --fail --retry 3 \
+            --header "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq --exit-status --raw-output .value)
+          echo "::add-mask::$token"
+          (umask 077 && printf '%s' "$token" > "$RUNNER_TEMP/aws-oidc-token")
+
+      # 公開のログには結果だけを出す
+      - run: pnpm cdk:deploy:ci
+        env:
+          AWS_REGION: ap-northeast-1
+          AWS_ROLE_ARN: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/NiteruLab-GitHub-Deploy
+          AWS_ROLE_SESSION_NAME: github-deploy-dev
+          AWS_WEB_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/aws-oidc-token

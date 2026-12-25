@@ -150,10 +150,10 @@ Floci は状態をメモリに持つため、停止するとデプロイした�
 
 デプロイ先 `dev` には 2 つのスタックがあります。
 
-| スタック               | 中身                                                            | デプロイする人                                                                                                |
-| ---------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `NiteruLab-Dev`        | API（Lambda と Function URL）                                   | GitHub Actions（[docs/decisions/0005](docs/decisions/0005-deploy-with-actions.md)）。準備ができるまでは管理者 |
-| `NiteruLab-GitHubOidc` | GitHub Actions が OIDC で引き受けるロール（diff 用、deploy 用） | 管理者が手元からだけ。権限を変えるときも同じ                                                                  |
+| スタック               | 中身                                                            | デプロイする人                                                                      |
+| ---------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `NiteruLab-Dev`        | API（Lambda と Function URL）                                   | GitHub Actions（[docs/decisions/0005](docs/decisions/0005-deploy-with-actions.md)） |
+| `NiteruLab-GitHubOidc` | GitHub Actions が OIDC で引き受けるロール（diff 用、deploy 用） | 管理者が手元からだけ。権限を変えるときも同じ                                        |
 
 管理者の作業は、初回の準備と権限を変えるときだけです。
 
@@ -178,6 +178,12 @@ aws sso login --sso-session claude
 AWS_PROFILE=NiteruLabClaudeDiff pnpm cdk:aws diff       # Claude Code が使う。--method template が付く
 ```
 
+`NiteruLab-Dev` は、GitHub の Actions → Deploy → Run workflow で main からデプロイします。次のコマンドでも起動できます。公開のログには結果だけが出るので、失敗の原因は CloudFormation のイベントで確かめます。
+
+```bash
+gh workflow run deploy.yml --ref main
+```
+
 ### 品質を保つ仕組み
 
 同じ検査をローカルと CI の両方で実行します。ローカルの git hooks は `--no-verify` で飛ばせるため、CI が最終的なガードです。
@@ -189,6 +195,7 @@ AWS_PROFILE=NiteruLabClaudeDiff pnpm cdk:aws diff       # Claude Code が使う�
 | PR を作る前    | `pnpm check`（整形の確認、Lint（コード、シェル、リンク）、型チェック、依存の固定、テスト、`cdk synth` と結果の検査）と、観点表によるセルフレビュー（[docs/review.md](docs/review.md)）            |
 | CI（PR・main） | `pnpm check` と同じ検査、Floci での動作確認（`pnpm floci:smoke`。ドキュメントやテストだけの PR では省く）、秘密情報、コミットメッセージ。`main` へのマージには CI の成功が必須                    |
 | PR             | デプロイ済みの Dev との差分の有無（CDK diff）。`infra/`・`src/`・依存などが変わった PR だけで動き、必須ではない。中身は公開のログに出さない（[0005](docs/decisions/0005-deploy-with-actions.md)） |
+| 手動           | `NiteruLab-Dev` のデプロイ（Deploy）。main からだけ動く                                                                                                                                           |
 | 毎日・PR       | 依存の脆弱性の確認（Security watch）。Dependabot が見ないツールとイメージ、Dependabot のアラート。PR では必須で、脆弱性が残っている間はマージできない                                             |
 
 ### ディレクトリ構成
@@ -206,7 +213,7 @@ src/
 infra/
 ├─ bin/app.ts     CDK アプリ（デプロイ先を選ぶ。判定は lib/targets.ts）
 └─ lib/           スタックの定義（API と、GitHub Actions 用の OIDC のロール）
-scripts/          Floci の停止と動作確認、CDK を Floci と本物の AWS に向ける実行、CI での差分の確認、依存の固定と synth の結果の検査
+scripts/          Floci の停止と動作確認、CDK を Floci と本物の AWS に向ける実行、CI での差分の確認とデプロイ、依存の固定と synth の結果の検査
 test/
 ├─ unit/          純粋な関数のテスト
 ├─ integration/   辞書や HTTP 層を組み合わせたテスト
