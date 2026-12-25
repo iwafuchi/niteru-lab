@@ -35,7 +35,7 @@ function trust(providerId: string, sub: string) {
         Condition: {
           StringEquals: {
             [`${ISSUER}:aud`]: "sts.amazonaws.com",
-            [`${ISSUER}:sub`]: `repo:iwafuchi/niteru-lab:${sub}`,
+            [`${ISSUER}:sub`]: `repo:iwafuchi@104614006/niteru-lab@1451222670:${sub}`,
           },
         },
       },

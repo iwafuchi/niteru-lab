@@ -18,11 +18,12 @@
 - GitHub Actions は OIDC で AWS のロールを引き受ける。長期のアクセスキーは GitHub に置かない
 - ロールは用途ごとに 2 つ作り、引き受けられる条件（OIDC のトークンの `sub`）を絞る
 
-| ロール    | 引き受けられる条件                                                          | 引き受けられる CDK のロール        | 使うワークフロー |
-| --------- | --------------------------------------------------------------------------- | ---------------------------------- | ---------------- |
-| diff 用   | このリポジトリの PR（`repo:<owner>/<repo>:pull_request`）                   | lookup のロールだけ                | PR の差分の確認  |
-| deploy 用 | このリポジトリの Environment `dev`（`repo:<owner>/<repo>:environment:dev`） | deploy と file-publishing のロール | Dev へのデプロイ |
+| ロール    | 引き受けられる条件                                                                                     | 引き受けられる CDK のロール        | 使うワークフロー |
+| --------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------- | ---------------- |
+| diff 用   | このリポジトリの PR（`repo:<owner>@<owner の ID>/<repo>@<repo の ID>:pull_request`）                   | lookup のロールだけ                | PR の差分の確認  |
+| deploy 用 | このリポジトリの Environment `dev`（`repo:<owner>@<owner の ID>/<repo>@<repo の ID>:environment:dev`） | deploy と file-publishing のロール | Dev へのデプロイ |
 
+- `sub` には、名前だけでなく所有者とリポジトリの ID が入る。2026-07-15 より後に作られたリポジトリの既定の形式で、名前が別の人に再利用されても、そのリポジトリからは引き受けられない（[GitHub のドキュメント](https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims)）。最初は名前だけの形式（`repo:<owner>/<repo>:…`）で書いていて、このリポジトリのトークンの形式と合わないことに気づき、2026-12-26 に直した
 - Environment `dev` は、main ブランチからしか使えないように GitHub 側で制限する
 - diff 用のロールは、PR であれば引き受けられる。PR の作者はワークフローも書き換えられるので、lookup のロール（`ReadOnlyAccess`）で読めるもの（S3 のオブジェクト、ログなど）を公開のログに出すこともできる。これを許容する前提は次の 2 つ
   - PR を作れるのは、書き込み権限のある人（自分と Claude Code）だけ（main の保護の設定）

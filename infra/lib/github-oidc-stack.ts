@@ -9,7 +9,12 @@ import {
 } from "aws-cdk-lib/aws-iam";
 import type { Construct } from "constructs";
 
-const REPOSITORY = "iwafuchi/niteru-lab";
+/**
+ * OIDC のトークンの sub に入る、所有者とリポジトリの名前と ID（公開の情報）。2026-07-15 より後に作られた
+ * リポジトリは、名前だけの形式ではなく、付け替えられない ID が入るこの形式になる。
+ * 値は gh api repos/iwafuchi/niteru-lab/actions/oidc/customization/sub の sub_claim_prefix で確かめられる
+ */
+const REPOSITORY = "iwafuchi@104614006/niteru-lab@1451222670";
 const ISSUER = "token.actions.githubusercontent.com";
 /** CDK の bootstrap の既定の qualifier。bootstrap で変えたら、ここも変える */
 const QUALIFIER = "hnb659fds";
