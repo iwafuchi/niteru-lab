@@ -1,0 +1,58 @@
+name: CDK diff
+
+# デプロイ済みの Dev とコードの差分の有無を、PR で確かめる（docs/decisions/0005）。
+# パスで絞っているので、main の保護の必須チェックにはしない（該当しない PR が待ちのまま止まるため）
+on:
+  pull_request:
+    paths:
+      - infra/**
+      - src/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - cdk.json
+      # Lambda のバンドルが読む
+      - tsconfig.json
+      - scripts/cdk-diff-ci.sh
+      - .github/workflows/cdk-diff.yml
+
+permissions:
+  contents: read
+  # AWS のロールを引き受けるための OIDC のトークンを発行する
+  id-token: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # CI では git hooks を設定しない
+  LEFTHOOK: "0"
+
+jobs:
+  diff:
+    name: CDK diff
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.6.2
+        with:
+          # mise 本体もローカルと同じバージョンに固定し、バイナリのチェックサムを検証する
+          version: 2026.12.17
+          sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
+      # AWS の認証情報を渡す前に、依存を入れておく
+      - run: pnpm install --frozen-lockfile
+
+      # 引き受けるのは、読み取り専用の lookup のロールだけを使える diff 用のロール。
+      # アカウント ID はシークレットに置く。Dependabot の PR は Dependabot 用のシークレットを読むので、両方に登録する
+      - uses: aws-actions/configure-aws-credentials@v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/NiteruLab-GitHub-Diff
+          aws-region: ap-northeast-1
+          mask-aws-account-id: true
+
+      # 公開のログには差分の有無だけを出す
+      - run: pnpm cdk:diff:ci
