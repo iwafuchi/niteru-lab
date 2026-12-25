@@ -42,6 +42,9 @@
 ### デプロイ（deploy）
 
 - まず `workflow_dispatch`（手動の起動）で、main から Dev にデプロイする
+- デプロイするのは `NiteruLab-Dev` だけにする（`scripts/cdk-deploy-ci.sh` で固定し、テストで守る）。deploy 用のロールは、bootstrap の実行ロールを通して `NiteruLab-GitHubOidc` も更新できてしまうため
+- `cdk deploy` の出力には API の URL や ARN が入るので、diff と同じく、失敗したときも表示しない。失敗の原因は CloudFormation のイベントで確かめる
+- 起動するのは人。Claude Code は起動しない
 - 流れが安定したら、main への push で自動にする。その際、docs だけの変更では動かさない条件を付ける
 
 ### アカウント ID
