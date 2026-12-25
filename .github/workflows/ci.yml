@@ -34,8 +34,8 @@ jobs:
       - uses: jdx/mise-action@v5.5.0
         with:
           # mise 本体もローカルと同じバージョンに固定し、バイナリのチェックサムを検証する
-          version: 2026.11.4
-          sha256: 0296d9cba9324106d4e0962bb94a2072902f3658813aeb3b09504947bb8ddc2b
+          version: 2026.12.17
+          sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
 
       # ワークフローの Action が actions.lock で漏れなく固定され、固定したコミットが今も上流の
       # タグの履歴にある（付け替えられていない）ことを確かめる。拡張は入れず、mise 本体と同じく
@@ -91,8 +91,8 @@ jobs:
         uses: jdx/mise-action@v5.5.0
         with:
           # mise 本体もローカルと同じバージョンに固定し、バイナリのチェックサムを検証する
-          version: 2026.11.4
-          sha256: 0296d9cba9324106d4e0962bb94a2072902f3658813aeb3b09504947bb8ddc2b
+          version: 2026.12.17
+          sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
       - if: steps.changes.outputs.needed == 'true'
         run: pnpm install --frozen-lockfile
       # Docker はランナーに入っているものを使う。Floci のイメージは compose.yaml で digest に固定している
@@ -112,8 +112,8 @@ jobs:
       - uses: jdx/mise-action@v5.5.0
         with:
           # mise 本体もローカルと同じバージョンに固定し、バイナリのチェックサムを検証する
-          version: 2026.11.4
-          sha256: 0296d9cba9324106d4e0962bb94a2072902f3658813aeb3b09504947bb8ddc2b
+          version: 2026.12.17
+          sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
       # git commit --no-verify でフックを飛ばした場合も、ここで検出する
       - run: gitleaks git --redact --no-banner --verbose
 
@@ -131,8 +131,8 @@ jobs:
       - uses: jdx/mise-action@v5.5.0
         with:
           # mise 本体もローカルと同じバージョンに固定し、バイナリのチェックサムを検証する
-          version: 2026.11.4
-          sha256: 0296d9cba9324106d4e0962bb94a2072902f3658813aeb3b09504947bb8ddc2b
+          version: 2026.12.17
+          sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
         env:
