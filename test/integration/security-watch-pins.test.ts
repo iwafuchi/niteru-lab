@@ -21,7 +21,7 @@ test("リポジトリで固定しているツールを、すべて読み取れ�
     new Set([
       "node",
       "pnpm",
-      "gitleaks",
+      "betterleaks",
       "shellcheck",
       "lychee",
       "mise",

@@ -55,9 +55,14 @@ export const TOOLS: Record<
       "@pnpm/win-x64",
     ],
   },
-  gitleaks: {
-    repository: "gitleaks/gitleaks",
-    packages: ["gitleaks", "github.com/zricethezav/gitleaks/v8"],
+  // v2 からは Go のモジュールの名前に /v2 が付く
+  betterleaks: {
+    repository: "betterleaks/betterleaks",
+    packages: [
+      "betterleaks",
+      "github.com/betterleaks/betterleaks",
+      "github.com/betterleaks/betterleaks/v2",
+    ],
     unrelated: [],
   },
   shellcheck: {

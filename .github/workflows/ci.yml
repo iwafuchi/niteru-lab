@@ -30,7 +30,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # mise.toml に書いたツール（Node / pnpm / gitleaks / shellcheck / lychee）をローカルと同じバージョンで入れる
+      # mise.toml に書いたツール（Node / pnpm / betterleaks / shellcheck / lychee）をローカルと同じバージョンで入れる
       - uses: jdx/mise-action@v5.6.2
         with:
           # mise 本体もローカルと同じバージョンに固定し、バイナリのチェックサムを検証する
@@ -115,7 +115,7 @@ jobs:
           version: 2026.12.17
           sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
       # git commit --no-verify でフックを飛ばした場合も、ここで検出する
-      - run: gitleaks git --redact --no-banner --verbose
+      - run: scripts/scan-secrets.sh history
 
   commitlint:
     name: Commit messages

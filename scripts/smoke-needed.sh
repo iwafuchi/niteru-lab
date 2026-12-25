@@ -11,7 +11,7 @@ irrelevant() {
     *.md | docs/* | test/* | .claude/*) return 0 ;;
     # 検査や開発用のツールの設定（デプロイしたものの動きには関わらない）
     .oxlintrc.json | .oxfmtrc.json | commitlint.config.ts | lefthook.yml | .lefthookrc) return 0 ;;
-    lychee.toml | .gitleaks.toml | vitest.config.ts | .gitignore) return 0 ;;
+    lychee.toml | .betterleaks.toml | vitest.config.ts | .gitignore) return 0 ;;
     .github/dependabot.yml) return 0 ;;
   esac
   return 1

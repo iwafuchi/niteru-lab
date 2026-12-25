@@ -1,10 +1,10 @@
-# gitleaks の設定。コミット時のフック（lefthook）と CI の Secret scan の両方で使われる。
-# 仕様は test/integration/gitleaks.test.ts
+# betterleaks の設定。コミット時のフック（lefthook）と CI の Secret scan の両方で、scripts/scan-secrets.sh から使う。
+# betterleaks は設定を自動では読まない。直接実行するときは --config .betterleaks.toml を付ける。
+# 仕様は test/integration/scan-secrets.test.ts
 title = "niteru-lab"
-# [[rules.allowlists]] の書き方が使えるのは v8.21.0 から
-minVersion = "v8.21.0"
+minVersion = "2.0.0"
 
-# gitleaks に組み込みの標準のルール（API キー、トークンなど）はそのまま使う
+# betterleaks に組み込みの標準のルール（API キー、トークンなど）はそのまま使う
 [extend]
 useDefault = true
 
@@ -20,14 +20,10 @@ useDefault = true
 id = "aws-account-id"
 description = "AWS のアカウント ID（ARN、account の値、aws:// の環境指定、CDK の bootstrap のリソース名）"
 regex = '''(?i)(?:arn:aws[a-z-]*:[a-z0-9-]*:[a-z0-9-]*:|aws://|account(?:[_-]?id)?["']?(?:\s*[:=]\s*|\s+)["']?|\bcdk-[a-z0-9]+-[a-z-]+-)(\d{12})\b'''
-secretGroup = 1
 keywords = ["arn:aws", "aws://", "account", "cdk-"]
 
-# Floci（ローカルの AWS エミュレーター）のダミーのアカウントは本物ではないので許可する。
-# gitleaks 8.30.1 は同じ数字の繰り返しをもともと報告しないが、その挙動に依存しないよう明示する
-[[rules.allowlists]]
-description = "Floci のダミーのアカウント"
-regexes = ['''^0{12}$''']
+# Floci（ローカルの AWS エミュレーター）のダミーのアカウントは本物ではないので除く（filter が true なら報告しない）
+filter = '''finding["secret"] matches "^0{12}$"'''
 
 # ECR のレジストリのホスト名（<id>.dkr.ecr.<region>.amazonaws.com）。
 # アカウント ID が先頭にあり、上のルールと同じ形の正規表現にまとめられないため分ける
@@ -35,9 +31,6 @@ regexes = ['''^0{12}$''']
 id = "aws-account-id-ecr"
 description = "ECR のレジストリのホスト名にある AWS のアカウント ID"
 regex = '''(?i)\b(\d{12})\.dkr\.ecr\.'''
-secretGroup = 1
 keywords = ["dkr.ecr"]
-
-[[rules.allowlists]]
-description = "Floci のダミーのアカウント"
-regexes = ['''^0{12}$''']
+# Floci のダミーのアカウントを除く
+filter = '''finding["secret"] matches "^0{12}$"'''

@@ -7,7 +7,7 @@ pre-commit:
   jobs:
     # ステージした差分に認証情報（AWS キー、トークンなど）が含まれていないか検査する
     - name: secrets
-      run: gitleaks git --pre-commit --staged --redact --no-banner --verbose
+      run: scripts/scan-secrets.sh staged
 
     - name: format
       glob: "*.{ts,mts,cts,js,mjs,cjs,json,jsonc,md,yml,yaml}"
@@ -31,7 +31,7 @@ commit-msg:
 
     # メッセージ本文に認証情報が含まれていないか検査する
     - name: secrets
-      run: gitleaks stdin --redact --no-banner --verbose < {1}
+      run: scripts/scan-secrets.sh message {1}
 
 # プッシュ前：プロジェクト全体を対象にする検査（ファイル単位では判定できないため）
 pre-push:
