@@ -43,16 +43,24 @@ jobs:
           # mise 本体もローカルと同じバージョンに固定し、バイナリのチェックサムを検証する
           version: 2026.12.17
           sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
-      # AWS の認証情報を渡す前に、依存を入れておく
       - run: pnpm install --frozen-lockfile
 
-      # 引き受けるのは、読み取り専用の lookup のロールだけを使える diff 用のロール。
-      # アカウント ID はシークレットに置く。Dependabot の PR は Dependabot 用のシークレットを読むので、両方に登録する
-      - uses: aws-actions/configure-aws-credentials@v6.3.3
-        with:
-          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/NiteruLab-GitHub-Diff
-          aws-region: ap-northeast-1
-          mask-aws-account-id: true
+      # GitHub の OIDC のトークンをファイルに置き、ロールの引き受けは CDK（AWS SDK）に任せる。
+      # aws-actions/configure-aws-credentials は使わない。引き受けたロールの内部 ID（AROA で始まる）をログに出し、
+      # そこからアカウント ID を計算できるため（docs/decisions/0005）
+      - name: Get an OIDC token
+        run: |
+          token=$(curl --silent --show-error --fail --retry 3 \
+            --header "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq --exit-status --raw-output .value)
+          echo "::add-mask::$token"
+          (umask 077 && printf '%s' "$token" > "$RUNNER_TEMP/aws-oidc-token")
 
-      # 公開のログには差分の有無だけを出す
+      # 引き受けるのは、読み取り専用の lookup のロールだけを使える diff 用のロール。公開のログには差分の有無だけを出す。
+      # アカウント ID はシークレットに置く。Dependabot の PR は Dependabot 用のシークレットを読むので、両方に登録する
       - run: pnpm cdk:diff:ci
+        env:
+          AWS_REGION: ap-northeast-1
+          AWS_ROLE_ARN: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/NiteruLab-GitHub-Diff
+          AWS_ROLE_SESSION_NAME: github-cdk-diff
+          AWS_WEB_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/aws-oidc-token
