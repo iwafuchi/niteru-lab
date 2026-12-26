@@ -14,6 +14,7 @@ on:
       # Lambda のバンドルが読む
       - tsconfig.json
       - scripts/cdk-diff-ci.sh
+      - scripts/github-oidc-token.sh
       - .github/workflows/cdk-diff.yml
 
 permissions:
@@ -45,16 +46,9 @@ jobs:
           sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
       - run: pnpm install --frozen-lockfile
 
-      # GitHub の OIDC のトークンをファイルに置き、ロールの引き受けは CDK（AWS SDK）に任せる。
-      # aws-actions/configure-aws-credentials は使わない。引き受けたロールの内部 ID（AROA で始まる）をログに出し、
-      # そこからアカウント ID を計算できるため（docs/decisions/0005）
-      - name: Get an OIDC token
-        run: |
-          token=$(curl --silent --show-error --fail --retry 3 \
-            --header "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq --exit-status --raw-output .value)
-          echo "::add-mask::$token"
-          (umask 077 && printf '%s' "$token" > "$RUNNER_TEMP/aws-oidc-token")
+      - run: scripts/github-oidc-token.sh
+        env:
+          AWS_WEB_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/aws-oidc-token
 
       # 引き受けるのは、読み取り専用の lookup のロールだけを使える diff 用のロール。公開のログには差分の有無だけを出す。
       # アカウント ID はシークレットに置く。Dependabot の PR は Dependabot 用のシークレットを読むので、両方に登録する
