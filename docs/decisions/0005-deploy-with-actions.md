@@ -48,7 +48,7 @@
 - デプロイの後に、e2e テスト（`pnpm test:e2e`）で API を実際に呼ぶ。署名なしなら 403、署名すれば応答することを確かめ、違えばワークフローを失敗させる。変更がなかったときも動かす
   - API の URL は `cdk deploy --outputs-file` のファイルから読む。テストのエラーには、URL も認証情報も入れない
   - deploy 用のロールに、`NiteruLab-Dev-` で始まる関数を Function URL から呼ぶ権限だけを足す。Function URL の呼び出しには `lambda:InvokeFunctionUrl` と `lambda:InvokeFunction` の両方が要る（[AWS のドキュメント](https://docs.aws.amazon.com/lambda/latest/dg/urls-auth.html)）ので、後者は Function URL を通した呼び出しに限る
-  - 失敗しても、自動では元に戻さない。戻す仕組みは別に作る
+  - 失敗したら、最後に成功した版に自動で戻す（[0012](0012-roll-back-dev.md)）
 - 流れが安定したら、main への push で自動にする。その際、docs だけの変更では動かさない条件を付ける
 
 ### アカウント ID
