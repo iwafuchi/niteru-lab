@@ -165,6 +165,8 @@ export function addDeployGuardrails(stack: Stack): void {
  * bootstrap の deploy と実行のロールを使わず、cdk を実行した人の権限でデプロイする。
  * 実行ロールは、ガードレールのスタックを更新できないように絞ってあるため。
  * CloudFormation は一度渡されたロールを覚えて使い続けるので、そもそも渡さないことにも意味がある。
+ * テンプレートも、bootstrap のバケットからは読ませず、CloudFormation に直接送る。バケットには GitHub Actions も
+ * 書き込めるので、差し替えられたテンプレートを、実行した人の権限で適用しうるため。
  * 差分の確認は、ほかのスタックと同じく lookup のロールで行う
  */
 export class CallerCredentialsSynthesizer extends DefaultStackSynthesizer {
@@ -172,7 +174,12 @@ export class CallerCredentialsSynthesizer extends DefaultStackSynthesizer {
     session: ISynthesisSession,
     options: SynthesizeStackArtifactOptions = {},
   ): void {
-    const { assumeRoleArn: _deploy, cloudFormationExecutionRoleArn: _execution, ...rest } = options;
+    const {
+      assumeRoleArn: _deploy,
+      cloudFormationExecutionRoleArn: _execution,
+      stackTemplateAssetObjectUrl: _templateUrl,
+      ...rest
+    } = options;
     super.emitArtifact(session, rest);
   }
 }
