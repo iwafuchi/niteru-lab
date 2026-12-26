@@ -19,6 +19,7 @@ describe("デプロイ先からスタックを決める", () => {
       env: { account: ACCOUNT, region: "ap-northeast-1" },
       githubOidc: true,
       boundary: "NiteruLab-AppBoundary",
+      deployRole: "NiteruLab-CdkDeploy-Dev",
     });
   });
 

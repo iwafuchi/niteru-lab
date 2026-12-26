@@ -23,6 +23,14 @@ function bootstrapRole(name: string) {
   };
 }
 
+/** パーティション以外は決まっている ARN（IAM と S3 はリージョンなし、S3 はアカウントもなし） */
+function arn(service: "iam" | "cloudformation" | "ssm" | "s3", resource: string) {
+  const place = { iam: `:${ACCOUNT}`, s3: ":" }[service as string] ?? `${REGION}:${ACCOUNT}`;
+  return {
+    "Fn::Join": ["", ["arn:", { Ref: "AWS::Partition" }, `:${service}:${place}:${resource}`]],
+  };
+}
+
 /** Dev のスタックが作る関数の ARN */
 const devFunctions = {
   "Fn::Join": [
@@ -91,11 +99,12 @@ describe("GitHubOidcStack", () => {
     expect(template.findResources("Custom::AWSCDKOpenIdConnectProvider")).toEqual({});
   });
 
-  test("ロールは diff 用と deploy 用の 2 つだけ", () => {
-    expect(Object.values(roles).map((r) => r.Properties["RoleName"])).toEqual(
-      expect.arrayContaining(["NiteruLab-GitHub-Diff", "NiteruLab-GitHub-Deploy"]),
-    );
-    expect(Object.keys(roles)).toHaveLength(2);
+  test("ロールは、GitHub が引き受ける diff 用と deploy 用、CDK が引き受ける Dev のデプロイ用の 3 つだけ", () => {
+    expect(
+      Object.values(roles)
+        .map((r) => String(r.Properties["RoleName"]))
+        .toSorted(),
+    ).toEqual(["NiteruLab-CdkDeploy-Dev", "NiteruLab-GitHub-Deploy", "NiteruLab-GitHub-Diff"]);
   });
 
   test("消し忘れや誤操作で消えないよう、スタックに削除保護を付ける", () => {
@@ -147,7 +156,8 @@ describe("GitHubOidcStack", () => {
       );
     });
 
-    test("CDK の deploy と file-publishing のロールの引き受けと、Dev の API を Function URL から呼ぶことだけができる", () => {
+    // bootstrap の deploy のロールは、アカウントのどのスタックも操作できるので、使わせない
+    test("Dev 専用のデプロイのロールと file-publishing のロールの引き受けと、Dev の API を Function URL から呼ぶことだけができる", () => {
       expect(role("NiteruLab-GitHub-Deploy")["Policies"]).toEqual([
         {
           PolicyName: "AssumeCdkDeployRoles",
@@ -157,12 +167,15 @@ describe("GitHubOidcStack", () => {
               {
                 Effect: "Allow",
                 Action: "sts:AssumeRole",
-                Resource: ["deploy", "file-publishing"].map(bootstrapRole),
+                Resource: [
+                  arn("iam", "role/NiteruLab-CdkDeploy-Dev"),
+                  bootstrapRole("file-publishing"),
+                ],
               },
               {
                 Effect: "Deny",
                 Action: "sts:AssumeRole",
-                Resource: ["cfn-exec", "image-publishing"].map(bootstrapRole),
+                Resource: ["deploy", "cfn-exec", "image-publishing"].map(bootstrapRole),
               },
             ],
           },
@@ -193,6 +206,93 @@ describe("GitHubOidcStack", () => {
     test("ほかの権限（管理ポリシー）を持たず、セッションは 1 時間", () => {
       expect(role("NiteruLab-GitHub-Deploy")["ManagedPolicyArns"]).toBeUndefined();
       expect(role("NiteruLab-GitHub-Deploy")["MaxSessionDuration"]).toBe(3600);
+    });
+  });
+
+  // CDK が、変更セットを作って実行するために引き受ける（docs/decisions/0013）
+  describe("Dev のデプロイ専用のロール", () => {
+    test("deploy 用のロールだけが引き受けられる", () => {
+      const [deployRoleId] =
+        Object.entries(roles).find(
+          ([, r]) => r.Properties["RoleName"] === "NiteruLab-GitHub-Deploy",
+        ) ?? [];
+      expect(role("NiteruLab-CdkDeploy-Dev")["AssumeRolePolicyDocument"]).toEqual({
+        Version: "2012-10-17",
+        Statement: [
+          {
+            Effect: "Allow",
+            Action: "sts:AssumeRole",
+            Principal: { AWS: { "Fn::GetAtt": [deployRoleId, "Arn"] } },
+          },
+        ],
+      });
+    });
+
+    test("NiteruLab-Dev のスタックの更新だけができ、ほかのスタックの更新も、スタックの削除もできない", () => {
+      expect(role("NiteruLab-CdkDeploy-Dev")["Policies"]).toEqual([
+        {
+          PolicyName: "DeployDevStack",
+          PolicyDocument: {
+            Version: "2012-10-17",
+            Statement: [
+              {
+                Sid: "UpdateDevStack",
+                Effect: "Allow",
+                Action: [
+                  "cloudformation:CreateChangeSet",
+                  "cloudformation:DeleteChangeSet",
+                  "cloudformation:DescribeChangeSet",
+                  "cloudformation:DescribeStackEvents",
+                  "cloudformation:DescribeStackResources",
+                  "cloudformation:DescribeStacks",
+                  "cloudformation:ExecuteChangeSet",
+                  "cloudformation:GetTemplate",
+                  "cloudformation:ListStackResources",
+                ],
+                Resource: arn("cloudformation", "stack/NiteruLab-Dev/*"),
+              },
+              {
+                Sid: "ReadBootstrapStack",
+                Effect: "Allow",
+                Action: "cloudformation:DescribeStacks",
+                Resource: arn("cloudformation", "stack/CDKToolkit/*"),
+              },
+              {
+                Sid: "PassExecutionRole",
+                Effect: "Allow",
+                Action: "iam:PassRole",
+                Resource: bootstrapRole("cfn-exec"),
+                Condition: {
+                  StringEquals: { "iam:PassedToService": "cloudformation.amazonaws.com" },
+                },
+              },
+              {
+                Sid: "ReadTemplate",
+                Effect: "Allow",
+                Action: "s3:GetObject",
+                Resource: arn("s3", `cdk-hnb659fds-assets-${ACCOUNT}-${REGION}/*`),
+              },
+              {
+                Sid: "ReadBootstrapVersion",
+                Effect: "Allow",
+                Action: ["ssm:GetParameter", "ssm:GetParameters"],
+                Resource: arn("ssm", "parameter/cdk-bootstrap/hnb659fds/version"),
+              },
+            ],
+          },
+        },
+      ]);
+    });
+
+    // 実行ロールは NiteruLab-Dev- で始まるロールを変えられるので、その名前にすると、CI が自分の権限を広げられる
+    test("名前が、CloudFormation の実行ロールが変えられる範囲（NiteruLab-Dev-）に入らない", () => {
+      const names = Object.values(roles).map((r) => r.Properties["RoleName"]);
+      expect(names.filter((n) => String(n).startsWith("NiteruLab-Dev-"))).toEqual([]);
+    });
+
+    test("ほかの権限（管理ポリシー）を持たず、セッションは 1 時間", () => {
+      expect(role("NiteruLab-CdkDeploy-Dev")["ManagedPolicyArns"]).toBeUndefined();
+      expect(role("NiteruLab-CdkDeploy-Dev")["MaxSessionDuration"]).toBe(3600);
     });
   });
 });

@@ -4,7 +4,8 @@
 # 失敗したときも含めて表示しない。経過と失敗の原因は CloudFormation のイベントで確かめる
 set -euo pipefail
 
-# NiteruLab-GitHubOidc は管理者だけがデプロイするので、対象をこのスタックに限る（docs/decisions/0011）
+# NiteruLab-GitHubOidc は管理者だけがデプロイするので、対象をこのスタックに限る。
+# AWS の権限でも、ほかのスタックは更新できない（docs/decisions/0013）
 STACK=NiteruLab-Dev
 # API の URL が入る。後で動かす e2e テスト（pnpm test:e2e）が読む
 : "${CDK_OUTPUTS_FILE:?スタックの出力を書くファイルを指定してください}"

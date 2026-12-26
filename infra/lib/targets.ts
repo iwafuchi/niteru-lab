@@ -1,5 +1,5 @@
 import type { Environment } from "aws-cdk-lib";
-import { APP_BOUNDARY, APP_STACK } from "./guardrails";
+import { APP_BOUNDARY, APP_DEPLOY_ROLE, APP_STACK } from "./guardrails";
 
 /** どのデプロイ先でも東京リージョンにそろえる */
 const REGION = "ap-northeast-1";
@@ -21,6 +21,8 @@ export function stackFor(
   githubOidc: boolean;
   /** ロールに付ける権限の境界の名前。Floci には境界のポリシーがないので付けない */
   boundary?: string;
+  /** デプロイするときに CDK が引き受けるロールの名前。Floci では bootstrap のロールを使う */
+  deployRole?: string;
 } {
   switch (target) {
     case "local":
@@ -42,6 +44,7 @@ export function stackFor(
         env: { account, region: REGION },
         githubOidc: true,
         boundary: APP_BOUNDARY,
+        deployRole: APP_DEPLOY_ROLE,
       };
     }
     default:

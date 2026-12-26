@@ -18,10 +18,10 @@
 - GitHub Actions は OIDC で AWS のロールを引き受ける。長期のアクセスキーは GitHub に置かない
 - ロールは用途ごとに 2 つ作り、引き受けられる条件（OIDC のトークンの `sub`）を絞る
 
-| ロール    | 引き受けられる条件                                                                                     | 引き受けられる CDK のロール        | 使うワークフロー |
-| --------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------- | ---------------- |
-| diff 用   | このリポジトリの PR（`repo:<owner>@<owner の ID>/<repo>@<repo の ID>:pull_request`）                   | lookup のロールだけ                | PR の差分の確認  |
-| deploy 用 | このリポジトリの Environment `dev`（`repo:<owner>@<owner の ID>/<repo>@<repo の ID>:environment:dev`） | deploy と file-publishing のロール | Dev へのデプロイ |
+| ロール    | 引き受けられる条件                                                                                     | 引き受けられる CDK のロール                                                                    | 使うワークフロー |
+| --------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- | ---------------- |
+| diff 用   | このリポジトリの PR（`repo:<owner>@<owner の ID>/<repo>@<repo の ID>:pull_request`）                   | lookup のロールだけ                                                                            | PR の差分の確認  |
+| deploy 用 | このリポジトリの Environment `dev`（`repo:<owner>@<owner の ID>/<repo>@<repo の ID>:environment:dev`） | Dev 専用のデプロイのロール（[0013](0013-dedicated-deploy-role.md)）と file-publishing のロール | Dev へのデプロイ |
 
 - `sub` には、名前だけでなく所有者とリポジトリの ID が入る。2026-07-15 より後に作られたリポジトリの既定の形式で、名前が別の人に再利用されても、そのリポジトリからは引き受けられない（[GitHub のドキュメント](https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims)）。最初は名前だけの形式（`repo:<owner>/<repo>:…`）で書いていて、このリポジトリのトークンの形式と合わないことに気づき、2026-12-26 に直した
 - Environment `dev` は、main ブランチからしか使えないように GitHub 側で制限する
@@ -42,7 +42,7 @@
 ### デプロイ（deploy）
 
 - まず `workflow_dispatch`（手動の起動）で、main から Dev にデプロイする
-- デプロイするのは `NiteruLab-Dev` だけにする（`scripts/cdk-deploy-ci.sh` で固定し、テストで守る）。deploy 用のロールは、bootstrap の実行ロールを通して `NiteruLab-GitHubOidc` も更新できてしまうため。実行ロールは [0011](0011-limit-deploy-permissions.md) で絞る
+- デプロイするのは `NiteruLab-Dev` だけにする（`scripts/cdk-deploy-ci.sh` で固定し、テストで守る）。最初は deploy 用のロールがほかのスタックも更新できたので、この制限に頼っていた。今は AWS の権限でも `NiteruLab-Dev` に限っている（[0011](0011-limit-deploy-permissions.md)、[0013](0013-dedicated-deploy-role.md)）
 - `cdk deploy` の出力には API の URL や ARN が入るので、diff と同じく、失敗したときも表示しない。失敗の原因は CloudFormation のイベントで確かめる
 - 起動するのは人。Claude Code は起動しない
 - デプロイの後に、e2e テスト（`pnpm test:e2e`）で API を実際に呼ぶ。署名なしなら 403、署名すれば応答することを確かめ、違えばワークフローを失敗させる。変更がなかったときも動かす

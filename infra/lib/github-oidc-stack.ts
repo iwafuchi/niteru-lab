@@ -9,6 +9,7 @@ import {
 } from "aws-cdk-lib/aws-iam";
 import type { Construct } from "constructs";
 import {
+  APP_DEPLOY_ROLE,
   APP_STACK,
   CallerCredentialsSynthesizer,
   QUALIFIER,
@@ -24,7 +25,7 @@ const REPOSITORY = "iwafuchi@104614006/niteru-lab@1451222670";
 const ISSUER = "token.actions.githubusercontent.com";
 
 /**
- * GitHub Actions が OIDC で引き受けるロール（docs/decisions/0005）と、デプロイの権限の上限（0011）。
+ * GitHub Actions が OIDC で引き受けるロール（docs/decisions/0005、0013）と、デプロイの権限の上限（0011）。
  * 自分の権限を変えられないよう、管理者が pnpm cdk:aws で手元からだけデプロイする
  */
 export class GitHubOidcStack extends Stack {
@@ -59,10 +60,7 @@ export class GitHubOidcStack extends Stack {
     const assumeOnly = (allowed: string[], denied: string[]) =>
       new PolicyDocument({
         statements: [
-          new PolicyStatement({
-            actions: ["sts:AssumeRole"],
-            resources: bootstrapRoles(...allowed),
-          }),
+          new PolicyStatement({ actions: ["sts:AssumeRole"], resources: allowed }),
           new PolicyStatement({
             effect: Effect.DENY,
             actions: ["sts:AssumeRole"],
@@ -77,10 +75,12 @@ export class GitHubOidcStack extends Stack {
       assumedBy: github("pull_request"),
       maxSessionDuration: Duration.hours(1),
       inlinePolicies: {
-        AssumeCdkLookupRoleOnly: assumeOnly(
-          ["lookup"],
-          ["deploy", "cfn-exec", "file-publishing", "image-publishing"],
-        ),
+        AssumeCdkLookupRoleOnly: assumeOnly(bootstrapRoles("lookup"), [
+          "deploy",
+          "cfn-exec",
+          "file-publishing",
+          "image-publishing",
+        ]),
       },
     });
 
@@ -93,8 +93,12 @@ export class GitHubOidcStack extends Stack {
       maxSessionDuration: Duration.hours(1),
       inlinePolicies: {
         AssumeCdkDeployRoles: assumeOnly(
-          ["deploy", "file-publishing"],
-          ["cfn-exec", "image-publishing"],
+          [
+            `arn:${this.partition}:iam::${this.account}:role/${APP_DEPLOY_ROLE}`,
+            ...bootstrapRoles("file-publishing"),
+          ],
+          // bootstrap の deploy のロールは、このスタックを含む、アカウントのどのスタックも操作できる
+          ["deploy", "cfn-exec", "image-publishing"],
         ),
         // デプロイの後の e2e テスト用。Function URL を呼ぶには、両方の操作の許可が要る
         InvokeDevApi: new PolicyDocument({
@@ -118,5 +122,77 @@ export class GitHubOidcStack extends Stack {
       reason:
         "関数の名前の後半は CloudFormation が決めるので、アプリのスタックの名前で始まるものに絞る",
     });
+
+    const stackArn = (name: string) =>
+      `arn:${this.partition}:cloudformation:${this.region}:${this.account}:stack/${name}/*`;
+    const appStack = stackArn(APP_STACK);
+    const bootstrapStack = stackArn("CDKToolkit");
+    const assets = `arn:${this.partition}:s3:::cdk-${QUALIFIER}-assets-${this.account}-${this.region}/*`;
+    // アプリのスタックのデプロイで、CDK が引き受ける（docs/decisions/0013）。
+    // 操作は、CDK の CLI が変更セットでデプロイするときに呼ぶものを選んだ。スタックの削除は入れない
+    const appDeployRole = new Role(this, "AppDeployRole", {
+      roleName: APP_DEPLOY_ROLE,
+      assumedBy: deployRole,
+      maxSessionDuration: Duration.hours(1),
+      inlinePolicies: {
+        DeployDevStack: new PolicyDocument({
+          statements: [
+            new PolicyStatement({
+              sid: "UpdateDevStack",
+              actions: [
+                "cloudformation:CreateChangeSet",
+                "cloudformation:DeleteChangeSet",
+                "cloudformation:DescribeChangeSet",
+                "cloudformation:DescribeStackEvents",
+                "cloudformation:DescribeStackResources",
+                "cloudformation:DescribeStacks",
+                "cloudformation:ExecuteChangeSet",
+                "cloudformation:GetTemplate",
+                "cloudformation:ListStackResources",
+              ],
+              resources: [appStack],
+            }),
+            new PolicyStatement({
+              sid: "ReadBootstrapStack",
+              actions: ["cloudformation:DescribeStacks"],
+              resources: [bootstrapStack],
+            }),
+            new PolicyStatement({
+              sid: "PassExecutionRole",
+              actions: ["iam:PassRole"],
+              resources: bootstrapRoles("cfn-exec"),
+              conditions: {
+                StringEquals: { "iam:PassedToService": "cloudformation.amazonaws.com" },
+              },
+            }),
+            // 変更セットを作るとき、CloudFormation が、呼び出した人の権限で読む
+            new PolicyStatement({
+              sid: "ReadTemplate",
+              actions: ["s3:GetObject"],
+              resources: [assets],
+            }),
+            new PolicyStatement({
+              sid: "ReadBootstrapVersion",
+              actions: ["ssm:GetParameter", "ssm:GetParameters"],
+              resources: [
+                `arn:${this.partition}:ssm:${this.region}:${this.account}:parameter/cdk-bootstrap/${QUALIFIER}/version`,
+              ],
+            }),
+          ],
+        }),
+      },
+    });
+    const acknowledge = (resources: string[], reason: string) =>
+      Validations.of(appDeployRole).acknowledge(
+        ...resources.map((resource) => ({
+          id: `AwsSolutions::AwsSolutions-IAM5[Resource::${resource.replace(this.partition, "<AWS::Partition>")}]`,
+          reason,
+        })),
+      );
+    acknowledge(
+      [appStack, bootstrapStack],
+      "ARN の最後は、CloudFormation が決めるスタックの ID。名前は 1 つに絞っている",
+    );
+    acknowledge([assets], "ファイルの名前は中身のハッシュなので、前もって決められない");
   }
 }
