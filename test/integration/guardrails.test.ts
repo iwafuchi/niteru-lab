@@ -234,4 +234,14 @@ describe("デプロイの権限の上限", () => {
     expect(artifact.cloudFormationExecutionRoleArn).toBeUndefined();
     expect(artifact.lookupRole?.arn).toContain("cdk-hnb659fds-lookup-role-");
   });
+
+  // GitHub Actions も書き込めるバケットから読むと、差し替えられたテンプレートを管理者の権限で適用しうる
+  test("ガードレールのスタックは、テンプレートを S3 から読ませず、CloudFormation に直接送る", () => {
+    const cdkApp = new App();
+    const stack = new GitHubOidcStack(cdkApp, "Guardrails", { env });
+    const artifact = cdkApp.synth().getStackArtifact(stack.artifactId);
+    expect(artifact.stackTemplateAssetObjectUrl).toBeUndefined();
+    // 50 KiB を超えると、CDK の CLI は URL がなくても同じバケットに置いて読ませる
+    expect(JSON.stringify(artifact.template, null, 2).length).toBeLessThan(50 * 1024);
+  });
 });
