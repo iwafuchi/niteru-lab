@@ -123,16 +123,40 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      # Dependabot の PR のコミットと、自動マージの予約の有無を読む
+      pull-requests: read
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+      # Dependabot の PR では、PR の依存を入れる前に、main のファイルで自動マージの予約を確かめる（下の手順）
+      - if: github.event.pull_request.user.login == 'dependabot[bot]'
+        name: Use the files of main
+        run: git restore --source=HEAD^1 --staged --worktree -- .
       - uses: jdx/mise-action@v5.6.2
         with:
+          # キャッシュは、PR のコードが動くほかのジョブも書けるので、予約を確かめる PR では使わない
+          cache: ${{ github.event.pull_request.user.login != 'dependabot[bot]' }}
           # mise 本体もローカルと同じバージョンに固定し、バイナリのチェックサムを検証する
           version: 2026.12.17
           sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
+      # 自動マージの条件を満たさない版に、前の版での予約が残っていたら失敗させる（docs/decisions/0006）。
+      # 予約の取り消しは別のワークフローで動くので、失敗したり遅れたりしても、必須のチェックのこのジョブで
+      # マージを止める。別のジョブに分けて needs でつなぐと、それが失敗したときにこのジョブが省かれ、
+      # 必須のチェックは成功とみなされるので、このジョブの手順として動かす
+      - if: github.event.pull_request.user.login == 'dependabot[bot]'
+        name: Refuse a leftover auto-merge reservation
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec tsx scripts/dependabot-auto-merge.ts --guard
+          git restore --source=HEAD --staged --worktree -- .
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          GH_TOKEN: ${{ github.token }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
         env:

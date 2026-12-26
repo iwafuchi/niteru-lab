@@ -1,5 +1,8 @@
 // Dependabot の PR を自動でマージしてよいかを判定する（docs/decisions/0006）。
-// CI の Dependabot auto-merge のワークフローが、PR のマージ用のコミットをチェックアウトして実行する。
+// ワークフローは、PR の依存に判定を変えられないよう、main のこのファイルを main の依存で動かす。
+// PR のファイルは、マージ用のコミットからデータとして読むだけにする。
+// Dependabot auto-merge は判定の結果（eligible）を使い、CI の Commit messages（必須のチェック）は
+// --guard を付けて、条件を満たさない版に予約が残っていたら失敗させる。
 // 判定は純粋な関数にして unit テストで守り、git と GitHub の API から値を集める部分は main に置く
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
@@ -161,6 +164,13 @@ export function findAutoMergeBlockers(input: {
   return blockers;
 }
 
+const pullRequestSchema = z.object({ auto_merge: z.looseObject({}).nullable() });
+
+/** 自動マージが予約されているか。API の応答に予約の欄がなければ、予約なしとみなさず例外にする */
+export function hasAutoMergeReservation(pullRequest: unknown): boolean {
+  return pullRequestSchema.parse(pullRequest).auto_merge !== null;
+}
+
 function run(command: string, args: string[]): string {
   return execFileSync(command, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 }
@@ -186,6 +196,16 @@ function main(): void {
   const repository = z.string().parse(process.env["GITHUB_REPOSITORY"]);
   const pr = z.string().regex(/^\d+$/).parse(process.env["PR_NUMBER"]);
   const author = z.string().parse(process.env["PR_AUTHOR"]);
+
+  // 予約がなければ、条件を満たさない PR も人がマージできるように、判定せずに通す
+  const guard = process.argv.includes("--guard");
+  if (
+    guard &&
+    !hasAutoMergeReservation(JSON.parse(run("gh", ["api", `repos/${repository}/pulls/${pr}`])))
+  ) {
+    console.log("自動マージは予約されていない");
+    return;
+  }
 
   // 署名が GitHub に検証されたコミットだけを、作者の名前で信用する（git の作者のメールは偽装できる）
   // Dependabot の PR のコミットは数件。1 回で取りきれない数なら、取りこぼしを避けるため止める
@@ -221,6 +241,12 @@ function main(): void {
     console.log(["自動マージしない（人が確認する）:", ...blockers.map((b) => `- ${b}`)].join("\n"));
   } else {
     console.log("自動マージの条件を満たしている");
+  }
+  if (guard && blockers.length > 0) {
+    console.log(
+      "::error::条件を満たさない版に自動マージの予約が残っている。予約を取り消してから、このジョブをやり直す",
+    );
+    process.exitCode = 1;
   }
   const output = process.env["GITHUB_OUTPUT"];
   if (output !== undefined) appendFileSync(output, `eligible=${blockers.length === 0}\n`);
