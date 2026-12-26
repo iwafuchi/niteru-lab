@@ -8,6 +8,7 @@ import {
   WebIdentityPrincipal,
 } from "aws-cdk-lib/aws-iam";
 import type { Construct } from "constructs";
+import { CallerCredentialsSynthesizer, QUALIFIER, addDeployGuardrails } from "./guardrails";
 
 /**
  * OIDC のトークンの sub に入る、所有者とリポジトリの名前と ID（公開の情報）。2026-07-15 より後に作られた
@@ -16,19 +17,20 @@ import type { Construct } from "constructs";
  */
 const REPOSITORY = "iwafuchi@104614006/niteru-lab@1451222670";
 const ISSUER = "token.actions.githubusercontent.com";
-/** CDK の bootstrap の既定の qualifier。bootstrap で変えたら、ここも変える */
-const QUALIFIER = "hnb659fds";
 
 /**
- * GitHub Actions が OIDC で引き受けるロール（docs/decisions/0005）。
- * 自分の権限を変えられないよう、管理者が pnpm cdk:aws で手元からだけデプロイする。
- * ただし deploy 用のロールは、bootstrap の実行ロール（AdministratorAccess）を通して、このスタックも
- * 更新できてしまう。実行ロールを絞るまでは、ワークフローの cdk deploy を NiteruLab-Dev に限る
+ * GitHub Actions が OIDC で引き受けるロール（docs/decisions/0005）と、デプロイの権限の上限（0011）。
+ * 自分の権限を変えられないよう、管理者が pnpm cdk:aws で手元からだけデプロイする
  */
 export class GitHubOidcStack extends Stack {
   constructor(scope: Construct, id: string, props?: StackProps) {
     // ガードレールのスタックなので、誤って消さないようにする
-    super(scope, id, { ...props, terminationProtection: true });
+    super(scope, id, {
+      ...props,
+      terminationProtection: true,
+      synthesizer: new CallerCredentialsSynthesizer(),
+    });
+    addDeployGuardrails(this);
 
     // ネイティブの AWS::IAM::OIDCProvider を使う（OpenIdConnectProvider は Lambda のカスタムリソースになる）
     const provider = new OidcProviderNative(this, "GitHubOidcProvider", {

@@ -1,4 +1,5 @@
 import type { Environment } from "aws-cdk-lib";
+import { APP_BOUNDARY, APP_STACK } from "./guardrails";
 
 /** どのデプロイ先でも東京リージョンにそろえる */
 const REGION = "ap-northeast-1";
@@ -18,6 +19,8 @@ export function stackFor(
   env: Required<Pick<Environment, "account" | "region">>;
   /** GitHub Actions 用の OIDC のスタックも作るか（本物の AWS だけ） */
   githubOidc: boolean;
+  /** ロールに付ける権限の境界の名前。Floci には境界のポリシーがないので付けない */
+  boundary?: string;
 } {
   switch (target) {
     case "local":
@@ -34,7 +37,12 @@ export function stackFor(
           "本物の AWS のアカウントが分かりません。pnpm cdk:aws から、AWS_PROFILE のセッションに aws sso login でログインしてから実行してください",
         );
       }
-      return { id: "NiteruLab-Dev", env: { account, region: REGION }, githubOidc: true };
+      return {
+        id: APP_STACK,
+        env: { account, region: REGION },
+        githubOidc: true,
+        boundary: APP_BOUNDARY,
+      };
     }
     default:
       throw new Error(
