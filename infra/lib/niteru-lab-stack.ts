@@ -38,9 +38,9 @@ export class NiteruLabStack extends Stack {
       entry: path.join(import.meta.dirname, "../../src/lambda.ts"),
       handler: "handler",
       runtime: Runtime.NODEJS_24_X,
-      // 必要なのは容量ではなく CPU。メモリに比例して増え、1769 MB で vCPU 1 個分になる。
-      // 初回の応答は、辞書（約 18MB）の読み込みを待つため遅い
-      memorySize: 1769,
+      // 辞書（約 18MB）の読み込みがあるため、CPU の割り当ても増えるよう多めにする
+      // 1769 MB（vCPU 1 個分）に増やしても、初回の応答は速くならなかった（2026-12-26 に Dev で計測）
+      memorySize: 1024,
       timeout: Duration.seconds(10),
       environment: { KUROMOJI_DIC_PATH: DICT_DIR },
       bundling: {
