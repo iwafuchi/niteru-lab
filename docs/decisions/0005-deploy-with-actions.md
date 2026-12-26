@@ -45,6 +45,10 @@
 - デプロイするのは `NiteruLab-Dev` だけにする（`scripts/cdk-deploy-ci.sh` で固定し、テストで守る）。deploy 用のロールは、bootstrap の実行ロールを通して `NiteruLab-GitHubOidc` も更新できてしまうため。実行ロールは [0011](0011-limit-deploy-permissions.md) で絞る
 - `cdk deploy` の出力には API の URL や ARN が入るので、diff と同じく、失敗したときも表示しない。失敗の原因は CloudFormation のイベントで確かめる
 - 起動するのは人。Claude Code は起動しない
+- デプロイの後に、e2e テスト（`pnpm test:e2e`）で API を実際に呼ぶ。署名なしなら 403、署名すれば応答することを確かめ、違えばワークフローを失敗させる。変更がなかったときも動かす
+  - API の URL は `cdk deploy --outputs-file` のファイルから読む。テストのエラーには、URL も認証情報も入れない
+  - deploy 用のロールに、`NiteruLab-Dev-` で始まる関数を Function URL から呼ぶ権限だけを足す。Function URL の呼び出しには `lambda:InvokeFunctionUrl` と `lambda:InvokeFunction` の両方が要る（[AWS のドキュメント](https://docs.aws.amazon.com/lambda/latest/dg/urls-auth.html)）ので、後者は Function URL を通した呼び出しに限る
+  - 失敗しても、自動では元に戻さない。戻す仕組みは別に作る
 - 流れが安定したら、main への push で自動にする。その際、docs だけの変更では動かさない条件を付ける
 
 ### アカウント ID
@@ -60,6 +64,15 @@
 
 - 利点：広く使われていて、再試行やログアウトも任せられる
 - 採用しない理由：引き受けたロールの内部 ID をログに出し、止める設定もない（v6.3.3 で確認）。公開のログからアカウント ID が分かってしまう。CDK は OIDC のトークンのファイルを直接読めるので、トークンを取る手順だけで足り、外部の Action も増えない
+
+### e2e テスト用に、deploy 用とは別のロールを作る
+
+- 利点：テストの権限とデプロイの権限が混ざらない
+- 採用しない理由：deploy 用のロールは、もともとこの関数のコードを入れ替えられる。呼び出しの権限を足しても、できることはほとんど増えない。ロールと信頼の条件を増やすほうが、管理の手間が大きい
+
+### e2e テストの署名に、専用のパッケージを使う
+
+- 採用しない理由：`curl` が SigV4 の署名に対応していて、AWS CLI とともに GitHub のランナーに入っている。署名のためだけに依存を増やさない
 
 ### diff の中身を PR のコメントに書く
 

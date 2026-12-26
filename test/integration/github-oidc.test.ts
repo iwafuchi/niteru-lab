@@ -23,6 +23,14 @@ function bootstrapRole(name: string) {
   };
 }
 
+/** Dev のスタックが作る関数の ARN */
+const devFunctions = {
+  "Fn::Join": [
+    "",
+    ["arn:", { Ref: "AWS::Partition" }, `:lambda:${REGION}:${ACCOUNT}:function:NiteruLab-Dev-*`],
+  ],
+};
+
 function trust(providerId: string, sub: string) {
   return {
     Version: "2012-10-17",
@@ -139,7 +147,7 @@ describe("GitHubOidcStack", () => {
       );
     });
 
-    test("CDK の deploy と file-publishing のロールだけを引き受けられる", () => {
+    test("CDK の deploy と file-publishing のロールの引き受けと、Dev の API を Function URL から呼ぶことだけができる", () => {
       expect(role("NiteruLab-GitHub-Deploy")["Policies"]).toEqual([
         {
           PolicyName: "AssumeCdkDeployRoles",
@@ -155,6 +163,26 @@ describe("GitHubOidcStack", () => {
                 Effect: "Deny",
                 Action: "sts:AssumeRole",
                 Resource: ["cfn-exec", "image-publishing"].map(bootstrapRole),
+              },
+            ],
+          },
+        },
+        {
+          PolicyName: "InvokeDevApi",
+          PolicyDocument: {
+            Version: "2012-10-17",
+            Statement: [
+              {
+                Effect: "Allow",
+                Action: "lambda:InvokeFunctionUrl",
+                Resource: devFunctions,
+                Condition: { StringEquals: { "lambda:FunctionUrlAuthType": "AWS_IAM" } },
+              },
+              {
+                Effect: "Allow",
+                Action: "lambda:InvokeFunction",
+                Resource: devFunctions,
+                Condition: { Bool: { "lambda:InvokedViaFunctionUrl": "true" } },
               },
             ],
           },

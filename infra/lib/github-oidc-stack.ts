@@ -1,4 +1,4 @@
-import { Duration, Stack, type StackProps } from "aws-cdk-lib";
+import { Duration, Stack, type StackProps, Validations } from "aws-cdk-lib";
 import {
   Effect,
   OidcProviderNative,
@@ -8,7 +8,12 @@ import {
   WebIdentityPrincipal,
 } from "aws-cdk-lib/aws-iam";
 import type { Construct } from "constructs";
-import { CallerCredentialsSynthesizer, QUALIFIER, addDeployGuardrails } from "./guardrails";
+import {
+  APP_STACK,
+  CallerCredentialsSynthesizer,
+  QUALIFIER,
+  addDeployGuardrails,
+} from "./guardrails";
 
 /**
  * OIDC のトークンの sub に入る、所有者とリポジトリの名前と ID（公開の情報）。2026-07-15 より後に作られた
@@ -79,9 +84,10 @@ export class GitHubOidcStack extends Stack {
       },
     });
 
+    const devFunctions = `arn:${this.partition}:lambda:${this.region}:${this.account}:function:${APP_STACK}-*`;
     // Dev へのデプロイ用。Environment dev に限る。main ブランチだけという制限は GitHub の Environment の
     // 設定にしかないため、このスタックをデプロイする前に、Environment dev を main だけに制限しておく
-    new Role(this, "DeployRole", {
+    const deployRole = new Role(this, "DeployRole", {
       roleName: "NiteruLab-GitHub-Deploy",
       assumedBy: github("environment:dev"),
       maxSessionDuration: Duration.hours(1),
@@ -90,7 +96,27 @@ export class GitHubOidcStack extends Stack {
           ["deploy", "file-publishing"],
           ["cfn-exec", "image-publishing"],
         ),
+        // デプロイの後の e2e テスト用。Function URL を呼ぶには、両方の操作の許可が要る
+        InvokeDevApi: new PolicyDocument({
+          statements: [
+            new PolicyStatement({
+              actions: ["lambda:InvokeFunctionUrl"],
+              resources: [devFunctions],
+              conditions: { StringEquals: { "lambda:FunctionUrlAuthType": "AWS_IAM" } },
+            }),
+            new PolicyStatement({
+              actions: ["lambda:InvokeFunction"],
+              resources: [devFunctions],
+              conditions: { Bool: { "lambda:InvokedViaFunctionUrl": "true" } },
+            }),
+          ],
+        }),
       },
+    });
+    Validations.of(deployRole).acknowledge({
+      id: `AwsSolutions::AwsSolutions-IAM5[Resource::${devFunctions.replace(this.partition, "<AWS::Partition>")}]`,
+      reason:
+        "関数の名前の後半は CloudFormation が決めるので、アプリのスタックの名前で始まるものに絞る",
     });
   }
 }

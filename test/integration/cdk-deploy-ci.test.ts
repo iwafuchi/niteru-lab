@@ -1,5 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
@@ -20,7 +28,11 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 /** 本物の cdk の代わりに、標準出力と標準エラーに同じものを出す偽物を PATH の先頭に置いて実行する */
-function run(output: string, exit = 0) {
+function run(
+  output: string,
+  exit = 0,
+  extra: Record<string, string> = { CDK_OUTPUTS_FILE: "o.json" },
+) {
   const bin = path.join(dir, "cdk");
   writeFileSync(path.join(dir, "output"), output);
   writeFileSync(
@@ -37,12 +49,14 @@ function run(output: string, exit = 0) {
   const temp = mkdtempSync(path.join(dir, "runner-temp-"));
   const result = spawnSync("bash", [SCRIPT], {
     encoding: "utf8",
-    env: { PATH: `${dir}:${process.env["PATH"] ?? ""}`, RUNNER_TEMP: temp },
+    env: { PATH: `${dir}:${process.env["PATH"] ?? ""}`, RUNNER_TEMP: temp, ...extra },
   });
   return {
     status: result.status,
     output: result.stdout + result.stderr,
-    args: readFileSync(path.join(dir, "args"), "utf8").trim(),
+    args: existsSync(path.join(dir, "args"))
+      ? readFileSync(path.join(dir, "args"), "utf8").trim()
+      : undefined,
     left: readdirSync(temp),
   };
 }
@@ -52,8 +66,14 @@ describe("CI の cdk deploy", () => {
   // deploy 用のロールは NiteruLab-GitHubOidc も更新できてしまうので、対象をここで守る
   test("NiteruLab-Dev だけを、確認を待たずにデプロイする", () => {
     expect(run(DETAIL).args).toBe(
-      "deploy NiteruLab-Dev --exclusively --require-approval never -c target=dev",
+      "deploy NiteruLab-Dev --exclusively --require-approval never --outputs-file o.json -c target=dev",
     );
+  });
+
+  test("e2e テストに渡す出力ファイルの指定がなければ、デプロイせずに失敗する", () => {
+    const result = run(DETAIL, 0, {});
+    expect(result.status).not.toBe(0);
+    expect(result.args).toBeUndefined();
   });
 
   test("成功したら、成功と出す", () => {
