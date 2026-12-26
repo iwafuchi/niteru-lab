@@ -13,6 +13,11 @@ export const APP_STACK = "NiteruLab-Dev";
 export const QUALIFIER = "hnb659fds";
 /** アプリのロールに必ず付ける、権限の境界の名前 */
 export const APP_BOUNDARY = "NiteruLab-AppBoundary";
+/**
+ * アプリのスタックをデプロイするときに、CDK が引き受けるロールの名前（docs/decisions/0013）。
+ * 実行ロールは「アプリのスタックの名前 + -」で始まるロールを変えられるので、その形にしない
+ */
+export const APP_DEPLOY_ROLE = "NiteruLab-CdkDeploy-Dev";
 /** bootstrap の --cloudformation-execution-policies に渡すポリシーの名前 */
 export const EXECUTION_POLICY = "NiteruLab-CfnExecution";
 
