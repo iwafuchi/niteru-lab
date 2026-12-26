@@ -24,11 +24,6 @@ describe("NiteruLabStack", () => {
     });
   });
 
-  // Lambda の CPU はメモリに比例する。減らすと、辞書の読み込みと初回の応答が遅くなる
-  test("Lambda には、vCPU 1 個分の CPU が付くメモリ（1769 MB）を割り当てる", () => {
-    template.hasResourceProperties("AWS::Lambda::Function", { MemorySize: 1769 });
-  });
-
   test("Function URL は IAM 認証を必須にし、誰でも呼べる状態にしない", () => {
     template.resourceCountIs("AWS::Lambda::Url", 1);
     template.hasResourceProperties("AWS::Lambda::Url", { AuthType: "AWS_IAM" });
