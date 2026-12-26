@@ -6,6 +6,8 @@ Dependabot の PR を仕分けて、確認し、マージして片付けるま�
 
 npm と Docker のマイナー・パッチ更新のうち、条件を満たすものは、Dependabot auto-merge のワークフローが自動マージを予約し、必須のチェックが通るとマージされます（[0006](decisions/0006-dependabot-auto-merge.md)）。この手順は、それ以外の PR（メジャー更新、GitHub Actions の更新、条件を満たさなかった PR）に使います。PR の Checks で「Check eligibility」のログを見ると、自動マージしなかった理由が分かります。
 
+自動マージが予約されていても、必須のチェックが失敗している PR は、この手順で扱います。判定のジョブは PR の lockfile を入れないので、公開から 7 日未満の版を含む PR も予約されることがあります。その場合は CI が失敗してマージを止めるので、[dependencies.md](dependencies.md) のとおり、7 日たってから Dependabot に作り直させます。
+
 ## 1. 仕分ける
 
 ```bash

@@ -52,9 +52,11 @@ Floci での動作確認は Docker の起動とイメージの取得を含むの
 ### 実装
 
 - 判定は `scripts/dependabot-auto-merge.ts`（unit テストあり）、ワークフローは `.github/workflows/dependabot-auto-merge.yml`
-- ジョブを 2 つに分ける。判定のジョブは PR の依存を入れて動かすので、読み取りの権限だけにする（更新したパッケージが乗っ取られていても、書き込みの権限に届かない）。予約のジョブは、コードをチェックアウトせずに `gh pr merge --auto --rebase` だけを実行する
-- 条件を満たさなくなったら（人がコミットを足したなど）、予約を取り消す
-- 公開から 7 日待つことを CI で強制しているのは npm だけ（pnpm の `minimumReleaseAge`）。Docker は Dependabot の cooldown の設定に任せている。Dependabot のセキュリティ更新は cooldown を待たずに作られるので、Docker のセキュリティ更新は 7 日待たずに自動でマージされうる。セキュリティ修正は早く入れたいので、これは受け入れる
+- 判定のジョブと予約のジョブを分ける。判定のジョブは読み取りの権限だけで、PR の依存を入れずに、main のスクリプトを main の依存で動かす。PR のファイルはデータとして読むだけにする（更新したパッケージが乗っ取られていても、判定を変えられない）。mise のキャッシュは、PR のコードが動くほかのジョブも書けるので使わない
+- 予約のジョブは、コードをチェックアウトせずに、`.github/` を変える PR でないことを API で確かめ（Action を更新する PR では、判定のジョブが更新後の Action で動くため）、判定したコミットを `--match-head-commit` で指定して `gh pr merge --auto --rebase` を実行する
+- 予約はコミットではなく PR に付くので、PR が更新されるたびに、判定を待たずにまず取り消し、条件を満たせば予約し直す
+- 取り消しは別のワークフローで動き、失敗したり CI より遅れたりしうる。必須のチェックの Commit messages の中でも同じ判定をし（`--guard`）、**条件を満たさない版に予約が残っていたら失敗させる**。GitHub の API に届かないときも失敗にする。予約がなければ通すので、条件を満たさない PR も、人は今までどおりマージできる。Commit messages を必須のチェックから外すと、この守りはなくなる
+- 公開から 7 日待つことを CI で強制しているのは npm だけ（pnpm の `minimumReleaseAge`）。判定のジョブは PR の lockfile を入れないので、7 日未満の版を含む PR も予約されうるが、必須のチェックの `pnpm install --frozen-lockfile` が失敗し、マージは止まる。Docker は Dependabot の cooldown の設定に任せている。Dependabot のセキュリティ更新は cooldown を待たずに作られるので、Docker のセキュリティ更新は 7 日待たずに自動でマージされうる。セキュリティ修正は早く入れたいので、これは受け入れる
 - リポジトリの設定で「Allow auto-merge」を有効にしておく
 
 ### 人と Claude Code の役割

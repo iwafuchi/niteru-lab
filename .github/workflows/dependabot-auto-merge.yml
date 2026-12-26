@@ -23,7 +23,8 @@ jobs:
     if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # PR の依存（Dependabot が更新したもの）を入れて判定を動かすので、読み取りの権限だけにする
+    # PR の依存は入れない。main のスクリプトを main の依存で動かし、PR のファイルはデータとして読むだけにする
+    # （判定される側のコードが、判定を変えられないようにするため）
     permissions:
       contents: read
       pull-requests: read
@@ -35,8 +36,12 @@ jobs:
           # マージ用のコミットとその 1 つ目の親（main）を比べるため、2 つ分を取る
           fetch-depth: 2
           persist-credentials: false
+      - name: Use the files of main
+        run: git restore --source=HEAD^1 --staged --worktree -- .
       - uses: jdx/mise-action@v5.6.2
         with:
+          # キャッシュは、PR のコードが動くほかのジョブも書けるので使わない
+          cache: false
           # mise 本体もローカルと同じバージョンに固定し、バイナリのチェックサムを検証する
           version: 2026.12.17
           sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
@@ -50,7 +55,7 @@ jobs:
 
   enable:
     name: Enable auto-merge
-    needs: check
+    needs: [check, disable]
     if: needs.check.outputs.eligible == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -59,16 +64,31 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - run: gh pr merge --auto --rebase "$PR_URL"
+      # Action を更新する PR では、check のジョブが更新後の Action で動く。その結果は信用せず、API で確かめる
+      - name: Refuse a PR that changes .github
+        run: |
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          if grep '^\.github/' <<< "$files"; then
+            echo "::error::.github を変える PR は自動マージしない"
+            exit 1
+          fi
         env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+      # 判定した後に PR が更新されていたら、予約しない
+      - run: gh pr merge --auto --rebase --match-head-commit "$HEAD_SHA" "$PR_URL"
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ github.token }}
 
   disable:
     name: Disable auto-merge
-    needs: check
-    # 人がコミットを足したなど、条件を満たさなくなったら予約を取り消す（予約がなければ何もしない）
-    if: needs.check.outputs.eligible != 'true'
+    # 予約はコミットではなく PR に付くので、PR が更新されるたびに、判定を待たずに取り消す（予約がなければ
+    # 何もしない）。条件を満たせば enable が予約し直す。取り消せずに残った予約は、必須のチェック
+    # （ci.yml の Commit messages）が止める
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -76,7 +96,9 @@ jobs:
       pull-requests: write
     steps:
       - run: |
-          if [ "$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')" = true ]; then
+          # 読み取りの失敗を「予約なし」と取り違えないよう、if の外で読む（失敗したらジョブが失敗する）
+          reserved=$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')
+          if [ "$reserved" != false ]; then
             gh pr merge --disable-auto "$PR_URL"
           fi
         env:

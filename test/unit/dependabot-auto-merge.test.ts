@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   dependencyChanges,
   findAutoMergeBlockers,
+  hasAutoMergeReservation,
   imageChanges,
   lockPackageNames,
   updateType,
@@ -127,6 +128,24 @@ describe("lockfile のパッケージ名", () => {
       "@pnpm/exe.linux-x64",
       "hono",
     ]);
+  });
+});
+
+describe("自動マージの予約の有無", () => {
+  test("GitHub の API の auto_merge に中身があれば、予約されている", () => {
+    const autoMerge = { enabled_by: { login: "github-actions[bot]" }, merge_method: "rebase" };
+    expect(hasAutoMergeReservation({ number: 1, auto_merge: autoMerge })).toBe(true);
+  });
+
+  test("auto_merge が null なら、予約されていない", () => {
+    expect(hasAutoMergeReservation({ number: 1, auto_merge: null })).toBe(false);
+  });
+
+  test.each([
+    ["auto_merge の欄がない", { number: 1 }],
+    ["PR の形でない", "Not Found"],
+  ])("%sときは、予約なしとみなさずに失敗する", (_label, response) => {
+    expect(() => hasAutoMergeReservation(response)).toThrow("Invalid input");
   });
 });
 
