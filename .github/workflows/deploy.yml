@@ -48,3 +48,16 @@ jobs:
           AWS_ROLE_ARN: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/NiteruLab-GitHub-Deploy
           AWS_ROLE_SESSION_NAME: github-deploy-dev
           AWS_WEB_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/aws-oidc-token
+          CDK_OUTPUTS_FILE: ${{ runner.temp }}/cdk-outputs.json
+
+      # デプロイした API を実際に呼んで確かめる（変更がなかったときも）。デプロイの間にトークンが切れるので取り直す
+      - run: scripts/github-oidc-token.sh
+        env:
+          AWS_WEB_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/aws-oidc-token
+      - run: pnpm test:e2e
+        env:
+          AWS_REGION: ap-northeast-1
+          AWS_ROLE_ARN: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/NiteruLab-GitHub-Deploy
+          AWS_ROLE_SESSION_NAME: github-e2e-dev
+          AWS_WEB_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/aws-oidc-token
+          CDK_OUTPUTS_FILE: ${{ runner.temp }}/cdk-outputs.json
