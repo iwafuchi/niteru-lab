@@ -18,6 +18,7 @@ describe("デプロイ先からスタックを決める", () => {
       id: "NiteruLab-Dev",
       env: { account: ACCOUNT, region: "ap-northeast-1" },
       githubOidc: true,
+      boundary: "NiteruLab-AppBoundary",
     });
   });
 

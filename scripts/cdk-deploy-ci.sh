@@ -4,7 +4,7 @@
 # 失敗したときも含めて表示しない。経過と失敗の原因は CloudFormation のイベントで確かめる
 set -euo pipefail
 
-# deploy 用のロールは NiteruLab-GitHubOidc も更新できてしまうので、対象をこのスタックに限る
+# NiteruLab-GitHubOidc は管理者だけがデプロイするので、対象をこのスタックに限る（docs/decisions/0011）
 STACK=NiteruLab-Dev
 
 log=$(mktemp -p "${RUNNER_TEMP:-${TMPDIR:-/tmp}}" cdk-deploy.XXXXXX)

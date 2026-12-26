@@ -150,10 +150,10 @@ Floci は状態をメモリに持つため、停止するとデプロイした�
 
 デプロイ先 `dev` には 2 つのスタックがあります。
 
-| スタック               | 中身                                                            | デプロイする人                                                                      |
-| ---------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `NiteruLab-Dev`        | API（Lambda と Function URL）                                   | GitHub Actions（[docs/decisions/0005](docs/decisions/0005-deploy-with-actions.md)） |
-| `NiteruLab-GitHubOidc` | GitHub Actions が OIDC で引き受けるロール（diff 用、deploy 用） | 管理者が手元からだけ。権限を変えるときも同じ                                        |
+| スタック               | 中身                                                                                                                                               | デプロイする人                                                                      |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `NiteruLab-Dev`        | API（Lambda と Function URL）                                                                                                                      | GitHub Actions（[docs/decisions/0005](docs/decisions/0005-deploy-with-actions.md)） |
+| `NiteruLab-GitHubOidc` | GitHub Actions が OIDC で引き受けるロール（diff 用、deploy 用）と、デプロイの権限の上限（[0011](docs/decisions/0011-limit-deploy-permissions.md)） | 管理者が手元からだけ。権限を変えるときも同じ                                        |
 
 管理者の作業は、初回の準備と権限を変えるときだけです。
 
@@ -163,6 +163,12 @@ Floci は状態をメモリに持つため、停止するとデプロイした�
 aws sso login --sso-session admin
 AWS_PROFILE=AdministratorAccess pnpm cdk:aws bootstrap                   # アカウントとリージョンごとに 1 回
 AWS_PROFILE=AdministratorAccess pnpm cdk:aws deploy NiteruLab-GitHubOidc # スタックの名前を必ず指定する
+```
+
+続けて、CloudFormation の実行ロールを管理者権限から絞ります。使うポリシーを上のスタックが作るので、この順番で行います。一度絞れば、引数なしで bootstrap し直しても保たれます。
+
+```bash
+AWS_PROFILE=AdministratorAccess pnpm cdk:aws bootstrap --cloudformation-execution-policies "arn:aws:iam::$(aws sts get-caller-identity --profile AdministratorAccess --query Account --output text):policy/NiteruLab-CfnExecution"
 aws sso logout                                                          # 管理者のトークンを手元に残さない
 ```
 
