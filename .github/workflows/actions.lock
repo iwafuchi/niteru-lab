@@ -12,9 +12,11 @@ workflows:
     '.github/workflows/dependabot-auto-merge.yml':
         - 'actions/checkout@v7.0.1'
         - 'jdx/mise-action@v5.6.2'
-    '.github/workflows/deploy.yml':
+    '.github/workflows/deploy-dev.yml':
         - 'actions/checkout@v7.0.1'
         - 'jdx/mise-action@v5.6.2'
+    '.github/workflows/deploy.yml':
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/security-watch.yml':
         - 'actions/checkout@v7.0.1'
         - 'jdx/mise-action@v5.6.2'

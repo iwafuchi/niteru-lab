@@ -1,63 +1,69 @@
 name: Deploy
 
 # main の内容を、本物の AWS の Dev にデプロイする（docs/decisions/0005）。
+# 失敗したら、最後に成功した版に自動で戻す。戻せても、この実行は失敗のままになる（docs/decisions/0012）。
 # 手動で起動する。流れが安定したら、main への push で自動にする
 on:
   workflow_dispatch:
+    inputs:
+      drill:
+        description: 戻す練習（デプロイの後にわざと失敗させ、前の版に戻るかを確かめる）
+        type: boolean
+        default: false
 
 permissions:
   contents: read
-  # AWS のロールを引き受けるための OIDC のトークンを発行する
-  id-token: write
 
 # 同時に 2 つは動かさない。途中で取り消すとスタックの更新が中途半端に残るので、後の実行を待たせる
 concurrency:
   group: deploy-dev
   cancel-in-progress: false
 
-env:
-  # CI では git hooks を設定しない
-  LEFTHOOK: "0"
-
 jobs:
-  dev:
-    name: Deploy to Dev
+  deploy:
+    name: Deploy
+    uses: ./.github/workflows/deploy-dev.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      ref: ${{ github.sha }}
+      drill: ${{ inputs.drill }}
+    secrets:
+      AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+
+  rollback-target:
+    name: Choose the version to roll back to
+    needs: deploy
+    # 時間切れでも戻す。人が実行を取り消したときは戻さない
+    if: ${{ !cancelled() && needs.deploy.result != 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    # deploy 用のロールは、この Environment のトークンだけを受け付ける。Environment は main からしか使えない
-    environment: dev
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # Deploy の実行の一覧を読む
+      actions: read
+    outputs:
+      ref: ${{ steps.target.outputs.ref }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@v5.6.2
-        with:
-          # mise 本体もローカルと同じバージョンに固定し、バイナリのチェックサムを検証する
-          version: 2026.12.17
-          sha256: ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8
-      - run: pnpm install --frozen-lockfile
+      - id: target
+        run: scripts/rollback-target.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
 
-      - run: scripts/github-oidc-token.sh
-        env:
-          AWS_WEB_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/aws-oidc-token
-
-      # 公開のログには結果だけを出す
-      - run: pnpm cdk:deploy:ci
-        env:
-          AWS_REGION: ap-northeast-1
-          AWS_ROLE_ARN: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/NiteruLab-GitHub-Deploy
-          AWS_ROLE_SESSION_NAME: github-deploy-dev
-          AWS_WEB_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/aws-oidc-token
-          CDK_OUTPUTS_FILE: ${{ runner.temp }}/cdk-outputs.json
-
-      # デプロイした API を実際に呼んで確かめる（変更がなかったときも）。デプロイの間にトークンが切れるので取り直す
-      - run: scripts/github-oidc-token.sh
-        env:
-          AWS_WEB_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/aws-oidc-token
-      - run: pnpm test:e2e
-        env:
-          AWS_REGION: ap-northeast-1
-          AWS_ROLE_ARN: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/NiteruLab-GitHub-Deploy
-          AWS_ROLE_SESSION_NAME: github-e2e-dev
-          AWS_WEB_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/aws-oidc-token
-          CDK_OUTPUTS_FILE: ${{ runner.temp }}/cdk-outputs.json
+  rollback:
+    name: Roll back
+    needs: rollback-target
+    # 前の job が失敗していても動かす
+    if: ${{ !cancelled() && needs.rollback-target.result == 'success' }}
+    uses: ./.github/workflows/deploy-dev.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      ref: ${{ needs.rollback-target.outputs.ref }}
+    secrets:
+      AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}

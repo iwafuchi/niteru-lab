@@ -190,6 +190,12 @@ AWS_PROFILE=NiteruLabClaudeDiff pnpm cdk:aws diff       # Claude Code が使う�
 gh workflow run deploy.yml --ref main
 ```
 
+デプロイか e2e テストに失敗したら、最後に成功した版に自動で戻します（[docs/decisions/0012](docs/decisions/0012-roll-back-dev.md)）。戻せても実行は失敗のままなので、直す PR か取り消す PR を出します。次のコマンドで、わざと失敗させて戻す練習ができます。最後に成功した版と同じコミットでは戻す先がないので、`main` に新しいコミットが入った後、普通の Deploy より先に行います。
+
+```bash
+gh workflow run deploy.yml --ref main -f drill=true
+```
+
 ### 品質を保つ仕組み
 
 同じ検査をローカルと CI の両方で実行します。ローカルの git hooks は `--no-verify` で飛ばせるため、CI が最終的なガードです。
@@ -201,7 +207,7 @@ gh workflow run deploy.yml --ref main
 | PR を作る前    | `pnpm check`（整形の確認、Lint（コード、シェル、リンク）、型チェック、依存の固定、テスト、`cdk synth`（cdk-nag を含む）と結果の検査）と、観点表によるセルフレビュー（[docs/review.md](docs/review.md)） |
 | CI（PR・main） | `pnpm check` と同じ検査、Floci での動作確認（`pnpm floci:smoke`。ドキュメントやテストだけの PR では省く）、秘密情報、コミットメッセージ。`main` へのマージには CI の成功が必須                          |
 | PR             | デプロイ済みの Dev との差分の有無（CDK diff）。`infra/`・`src/`・依存などが変わった PR だけで動き、必須ではない。中身は公開のログに出さない（[0005](docs/decisions/0005-deploy-with-actions.md)）       |
-| 手動           | `NiteruLab-Dev` のデプロイと、その後の e2e テスト（Deploy）。main からだけ動く                                                                                                                          |
+| 手動           | `NiteruLab-Dev` のデプロイと、その後の e2e テスト（Deploy）。失敗したら最後に成功した版に戻す。main からだけ動く                                                                                        |
 | 毎日・PR       | 依存の脆弱性の確認（Security watch）。Dependabot が見ないツールとイメージ、Dependabot のアラート。PR では必須で、脆弱性が残っている間はマージできない                                                   |
 
 ### ディレクトリ構成
@@ -219,7 +225,7 @@ src/
 infra/
 ├─ bin/app.ts     CDK アプリ（デプロイ先を選ぶ。判定は lib/targets.ts）
 └─ lib/           スタックの定義（API と、GitHub Actions 用の OIDC のロール）
-scripts/          Floci の停止と動作確認、CDK を Floci と本物の AWS に向ける実行、CI での AWS へのログイン・差分の確認・デプロイ、依存の固定と synth の結果の検査
+scripts/          Floci の停止と動作確認、CDK を Floci と本物の AWS に向ける実行、CI での AWS へのログイン・差分の確認・デプロイ・戻す先の選択、依存の固定と synth の結果の検査
 test/
 ├─ unit/          純粋な関数のテスト
 ├─ integration/   辞書や HTTP 層を組み合わせたテスト
