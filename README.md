@@ -192,7 +192,7 @@ AWS_PROFILE=NiteruLabClaudeDiff pnpm cdk:aws diff       # Claude Code が使う�
 gh workflow run deploy.yml --ref main
 ```
 
-デプロイか e2e テストに失敗したら、最後に成功した版に自動で戻します（[docs/decisions/0012](docs/decisions/0012-roll-back-dev.md)）。戻せても実行は失敗のままなので、直す PR か取り消す PR を出します。次のコマンドで、わざと失敗させて戻す練習ができます。最後に成功した版と同じコミットでは戻す先がないので、ドキュメントだけの PR をマージした後など、`main` の先頭がまだデプロイされていないときに行います。
+デプロイか e2e テストに失敗したら、最後に成功した版に自動で戻します（[docs/decisions/0012](docs/decisions/0012-roll-back-dev.md)）。戻せても実行は失敗のままなので、直す PR か取り消す PR を出します。次のコマンドで、わざと失敗させて戻す練習ができます。最後に成功した版と同じコミットでは戻す先がないので、ドキュメントだけの PR をマージした後など、`main` の先頭がまだデプロイされていないときに行います。ほかの Deploy が動いているか待っている間は起動しません（待っているデプロイが取り消され、その変更が Dev に入らないまま終わるため）。
 
 ```bash
 gh workflow run deploy.yml --ref main -f drill=true
