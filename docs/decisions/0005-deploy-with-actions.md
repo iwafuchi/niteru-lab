@@ -41,15 +41,19 @@
 
 ### デプロイ（deploy）
 
-- まず `workflow_dispatch`（手動の起動）で、main から Dev にデプロイする
+- main へのマージ（push）で、自動で Dev にデプロイする。最初は手動の起動（`workflow_dispatch`）だけで流れを確かめ、権限の上限（[0011](0011-limit-deploy-permissions.md)、[0013](0013-dedicated-deploy-role.md)）と前の版に戻す仕組み（[0012](0012-roll-back-dev.md)）がそろった 2026-12-27 に自動にした
+  - デプロイしたものに関わらないと分かっているファイル（ドキュメント、テスト、検査の設定など）だけが変わったときは動かさない。それ以外は、知らない種類のファイルも含めて動かす。一覧は Floci smoke test の判定（[0006](0006-dependabot-auto-merge.md)）とそろえ、食い違いはテストで見つける
+  - e2e テスト（`test/e2e/`）が変わったときは動かす。壊れたテストに気づかないままだと、次の関係のないデプロイが失敗とみなされ、前の版に戻ってしまうため
+  - main の CI の成功は待たない。main の最新を取り込んだ PR で必須のチェックが通っているので、同じ内容を確かめ直すことになる
+  - 自動マージされた Dependabot の更新では動かない（0006）。次にデプロイが動くときに、一緒に Dev に入る
+  - 手動の起動も残す。一時的な失敗のやり直し、上の Dependabot の更新をすぐに入れるとき、戻す練習に使う
 - デプロイするのは `NiteruLab-Dev` だけにする（`scripts/cdk-deploy-ci.sh` で固定し、テストで守る）。最初は deploy 用のロールがほかのスタックも更新できたので、この制限に頼っていた。今は AWS の権限でも `NiteruLab-Dev` に限っている（[0011](0011-limit-deploy-permissions.md)、[0013](0013-dedicated-deploy-role.md)）
 - `cdk deploy` の出力には API の URL や ARN が入るので、diff と同じく、失敗したときも表示しない。失敗の原因は CloudFormation のイベントで確かめる
-- 起動するのは人。Claude Code は起動しない
+- マージと手動の起動は人が行う。Claude Code はどちらも行わない
 - デプロイの後に、e2e テスト（`pnpm test:e2e`）で API を実際に呼ぶ。署名なしなら 403、署名すれば応答することを確かめ、違えばワークフローを失敗させる。変更がなかったときも動かす
   - API の URL は `cdk deploy --outputs-file` のファイルから読む。テストのエラーには、URL も認証情報も入れない
   - deploy 用のロールに、`NiteruLab-Dev-` で始まる関数を Function URL から呼ぶ権限だけを足す。Function URL の呼び出しには `lambda:InvokeFunctionUrl` と `lambda:InvokeFunction` の両方が要る（[AWS のドキュメント](https://docs.aws.amazon.com/lambda/latest/dg/urls-auth.html)）ので、後者は Function URL を通した呼び出しに限る
   - 失敗したら、最後に成功した版に自動で戻す（[0012](0012-roll-back-dev.md)）
-- 流れが安定したら、main への push で自動にする。その際、docs だけの変更では動かさない条件を付ける
 
 ### アカウント ID
 
@@ -86,6 +90,11 @@
 ### 最初から main への push で自動デプロイ
 
 - 採用しない理由：OIDC やロールの設定を誤ったときに、マージのたびに失敗が起きる。まず手動で流れを確かめる
+
+### main の CI が成功してからデプロイする（`workflow_run`）
+
+- 利点：main の CI だけが失敗したときに、デプロイを止められる
+- 採用しない理由：PR で確かめた内容と同じなので、得るものが少ない。変わったファイルで絞れず、デプロイするコミットを自分で指定する必要もあり、仕組みが複雑になる
 
 ### リポジトリを非公開にする
 

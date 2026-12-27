@@ -2,7 +2,8 @@
 # 変わったファイルの一覧（1 行に 1 つ）を標準入力から受け取り、Floci での動作確認（pnpm floci:smoke）が
 # 要るかを true / false で出力する。CI の Floci smoke test のジョブが使う。
 # 関係しないと分かっているファイルだけが変わったときに限って false にし、それ以外は true にする。
-# 一覧に漏れがあっても、検査が省かれる側には倒れないようにするため
+# 一覧に漏れがあっても、検査が省かれる側には倒れないようにするため。
+# 一覧は、Deploy を動かす条件（.github/workflows/deploy.yml の paths）とそろえる
 set -euo pipefail
 
 irrelevant() {

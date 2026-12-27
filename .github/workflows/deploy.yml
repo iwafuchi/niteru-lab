@@ -2,8 +2,30 @@ name: Deploy
 
 # main の内容を、本物の AWS の Dev にデプロイする（docs/decisions/0005）。
 # 失敗したら、最後に成功した版に自動で戻す。戻せても、この実行は失敗のままになる（docs/decisions/0012）。
-# 手動で起動する。流れが安定したら、main への push で自動にする
+# main へのマージで自動で動く。手動でも起動できる
 on:
+  push:
+    branches: [main]
+    # デプロイしたものに関わらないと分かっているファイルだけが変わったときに限って、動かさない。
+    # 最後に一致したパターンで決まる。一覧は scripts/smoke-needed.sh とそろえる（テストで確かめる）
+    paths:
+      - "**"
+      - "!docs/**"
+      - "!test/**"
+      # e2e テストはデプロイの合否を決めるので、変えたらすぐに確かめる
+      - "test/e2e/**"
+      - "!**.md"
+      - "!.claude/**"
+      - "!.oxlintrc.json"
+      - "!.oxfmtrc.json"
+      - "!commitlint.config.ts"
+      - "!lefthook.yml"
+      - "!.lefthookrc"
+      - "!lychee.toml"
+      - "!.betterleaks.toml"
+      - "!vitest.config.ts"
+      - "!.gitignore"
+      - "!.github/dependabot.yml"
   workflow_dispatch:
     inputs:
       drill:
@@ -14,7 +36,8 @@ on:
 permissions:
   contents: read
 
-# 同時に 2 つは動かさない。途中で取り消すとスタックの更新が中途半端に残るので、後の実行を待たせる
+# 同時に 2 つは動かさない。途中で取り消すとスタックの更新が中途半端に残るので、後の実行を待たせる。
+# 待てるのは 1 つだけで、さらに新しい実行が来ると、待っていたほうは取り消される（新しい版に含まれるので困らない）
 concurrency:
   group: deploy-dev
   cancel-in-progress: false
@@ -28,7 +51,8 @@ jobs:
       id-token: write
     with:
       ref: ${{ github.sha }}
-      drill: ${{ inputs.drill }}
+      # push では inputs が空なので、false にする
+      drill: ${{ inputs.drill || false }}
     secrets:
       AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
 
