@@ -9,6 +9,25 @@
 - mise で入れるツールは、`mise.toml` に書いてから `mise lock --platform linux-x64` でチェックサムを記録する（`locked = true` のため、`mise use` ではロックにないツールを入れられない）。配布物は、動く環境が glibc の版に縛られないものを選ぶ（例：lychee は gnu 版が glibc 2.38 以降を必要とするため、静的にリンクされた musl 版）。`mise.lock` と lychee の `asset_pattern` は linux-x64 だけを前提にしているため、ARM の環境（Apple Silicon、arm64 の CI）で動かすなら両方を見直す
 - ワークフローの `uses:` を追加・変更したら `gh actions-lock` で `.github/workflows/actions.lock` を更新し、`gh actions-lock --verify` で確認する。lockfile は手で編集しない。CI（Lint / Format / Typecheck / Test のジョブ）でも `--verify` が動き、漏れや付け替えられたタグがあれば失敗する
 
+## 取得先（Takumi Guard）
+
+npm パッケージは、悪意があると分かっている版を止めるプロキシ [Takumi Guard](https://shisho.dev/docs/t/guard/) から取得します（[pnpm-workspace.yaml](../pnpm-workspace.yaml) の `registry`。理由は [0014](decisions/0014-takumi-guard.md)）。
+
+- **`403 Forbidden` で失敗したら、そのパッケージは止められています**。下の方法で外して入れてはいけません。エラーに出るパッケージを調べ、使わないか、別の版にします
+- **接続のエラーや 5xx で失敗したら、Takumi Guard の障害の可能性があります**。手元で急ぐときは、そのコマンドだけ公式のレジストリに切り替えます。7 日の待ちやハッシュの検証は、切り替えても効きます
+
+  ```bash
+  pnpm_config_registry=https://registry.npmjs.org/ pnpm install --frozen-lockfile
+  ```
+
+- 障害が長引いて CI やデプロイが止まるなら、`registry` の行とテスト（`test/integration/npm-registry.test.ts`）を外す PR を出します。直ったら戻します
+
+止まることは、公式の試験用パッケージで確かめられます（失敗すれば正常です。試すときは、リポジトリの外のフォルダーで実行します）。
+
+```bash
+pnpm add @panda-guard/test-malicious --ignore-scripts --registry=https://npm.flatt.tech/
+```
+
 ## 更新（Dependabot）
 
 npm パッケージ、GitHub Actions、`compose.yaml` の Docker イメージは Dependabot が毎週月曜に更新の PR を作ります（設定は [.github/dependabot.yml](../.github/dependabot.yml)）。PR を確認してマージする手順は [dependabot.md](dependabot.md) を参照してください。
