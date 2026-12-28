@@ -49,3 +49,4 @@
 | [0011](0011-limit-deploy-permissions.md) | 自動デプロイの前に、CloudFormation の実行ロールの権限を絞る                            | 採用 |
 | [0012](0012-roll-back-dev.md)            | Dev のデプロイに失敗したら、最後に成功した版に自動で戻す                               | 採用 |
 | [0013](0013-dedicated-deploy-role.md)    | GitHub Actions からのデプロイには、Dev のスタック専用のロールを使う                    | 採用 |
+| [0014](0014-takumi-guard.md)             | npm パッケージを、Takumi Guard を通して取得する                                        | 採用 |
