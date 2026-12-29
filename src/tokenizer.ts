@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import path from "node:path";
 import kuromoji from "kuromoji";
+import { readCounted, readDigits, readNumber } from "./numerals";
 
 export type Token = {
   /** 表層形（入力文に現れた文字列） */
@@ -43,62 +44,104 @@ export async function tokenize(text: string): Promise<Token[]> {
   const tokenizer = await loadTokenizer();
   const features = tokenizer.tokenize(text);
   const tokens: Token[] = [];
-  for (let i = 0; i < features.length; i++) {
-    const current = features[i];
-    if (current === undefined) break;
-    const people = continuesNumber(features, i) ? undefined : peopleCount(current, features[i + 1]);
-    if (people !== undefined) {
-      tokens.push(people);
-      i += 1;
+  for (let i = 0; i < features.length;) {
+    const counted = readNumberAt(features, i);
+    if (counted !== undefined) {
+      tokens.push(...counted.tokens);
+      i = counted.end;
       continue;
     }
+    const current = features[i];
+    if (current === undefined) break;
     tokens.push({
       surface: current.surface_form,
       reading: current.reading ?? current.surface_form,
       pos: current.pos,
     });
+    i += 1;
   }
   return tokens;
 }
 
-const PEOPLE_STEMS = new Map([
-  ...["一", "1", "１"].map((n) => [n, "ヒト"] as const),
-  ...["二", "2", "２"].map((n) => [n, "フタ"] as const),
-]);
-const PEOPLE_COUNTERS = new Map([
-  ["人", "リ"],
-  ["人組", "リグミ"],
-]);
-
 /**
- * 「十一人」の「一」や「1.2人」の「2」のように、前の数から続く数の一部か。
- * 小数点と桁区切りは算用数字の前だけで見る。「1.一人で」のような箇条書きの番号と区別するため
+ * index から始まる数を、続く助数詞と合わせて読む。数でなければ undefined。
+ * 辞書は漢数字を 1 文字ずつ、助数詞とも別の語として読むため、音の変化（三百、一本）や
+ * 特別な読み（一人、二日）が反映されない。算用数字には読みがない
  */
-function continuesNumber(features: kuromoji.IpadicFeatures[], index: number): boolean {
-  const isNumber = (i: number) => features[i]?.pos_detail_1 === "数";
-  if (isNumber(index - 1)) return true;
-  return (
-    /^\d/.test(features[index]?.surface_form ?? "") &&
-    /^[.,]$/.test(features[index - 1]?.surface_form ?? "") &&
-    isNumber(index - 2)
-  );
+function readNumberAt(
+  features: kuromoji.IpadicFeatures[],
+  index: number,
+): { tokens: Token[]; end: number } | undefined {
+  const at = (i: number) => features[i]?.surface_form ?? "";
+  const next = at(index + 1);
+  // 辞書は「十分前」の「十分」を、量が足りる意味の 1 語とみなす
+  if (at(index) === "十分" && /^[前後]$/.test(next)) {
+    return { tokens: [number("十分", "ジュップン")], end: index + 1 };
+  }
+
+  const end = numberEnd(features, index);
+  if (end === index) return undefined;
+  const surface = features
+    .slice(index, end)
+    .map((f) => f.surface_form)
+    .join("");
+
+  // 「1.2人」の「2」。「1.一人で」のような箇条書きの番号と区別するため、算用数字だけで見る。
+  // 「1.5万」の「万」のように続く位は、辞書の読みのままにする
+  const first = at(index);
+  const isDigits = /^\d+$/.test(first);
+  if (isDigits && at(index - 1) === "." && features[index - 2]?.pos_detail_1 === "数") {
+    return { tokens: [number(first, readDigits(first))], end: index + 1 };
+  }
+
+  const counter = features[end];
+  if (counter?.reading !== undefined) {
+    // 「十分だ」は、時間の 10 分よりも、量が足りる意味で使うことが多い
+    if (surface === "十" && counter.surface_form === "分" && !/^[前後]$/.test(at(end + 1))) {
+      return { tokens: [number("十分", "ジュウブン")], end: end + 1 };
+    }
+    const reading = readCounted(
+      surface,
+      { surface: counter.surface_form, reading: counter.reading },
+      at(index - 1).endsWith("月"),
+    );
+    if (reading?.counter === "") {
+      return { tokens: [number(surface + counter.surface_form, reading.number)], end: end + 1 };
+    }
+    if (reading !== undefined) {
+      return {
+        tokens: [
+          number(surface, reading.number),
+          { surface: counter.surface_form, reading: reading.counter, pos: counter.pos },
+        ],
+        end: end + 1,
+      };
+    }
+  }
+  const reading = readNumber(surface);
+  if (reading !== undefined) return { tokens: [number(surface, reading)], end };
+  // 続く語を合わせると 1 つの数にならない。辞書の読みがない算用数字だけは、ここで読む
+  return isDigits
+    ? { tokens: [number(first, readNumber(first) ?? first)], end: index + 1 }
+    : undefined;
 }
 
-/**
- * 「一人」「二人」を、ヒトリ・フタリと読む 1 つの語にする。当てはまらなければ undefined。
- * 辞書は数と「人」に分けてイチニン・ニニンと読むが、合わせて 1 つの読みなので分けられない
- */
-function peopleCount(
-  current: kuromoji.IpadicFeatures,
-  next: kuromoji.IpadicFeatures | undefined,
-): Token | undefined {
-  if (next === undefined) return undefined;
-  const stem = PEOPLE_STEMS.get(current.surface_form);
-  const counter = PEOPLE_COUNTERS.get(next.surface_form);
-  if (stem === undefined || counter === undefined) return undefined;
-  return {
-    surface: current.surface_form + next.surface_form,
-    reading: stem + counter,
-    pos: current.pos,
-  };
+function number(surface: string, reading: string): Token {
+  return { surface, reading, pos: "名詞" };
+}
+
+/** index から続く数の終わり。「1,000」のような桁区切りも数に含める */
+function numberEnd(features: kuromoji.IpadicFeatures[], index: number): number {
+  const isNumber = (i: number) => features[i]?.pos_detail_1 === "数";
+  let end = index;
+  while (
+    isNumber(end) ||
+    (end > index &&
+      features[end]?.surface_form === "," &&
+      isNumber(end + 1) &&
+      /^\d{3}$/.test(features[end + 1]?.surface_form ?? ""))
+  ) {
+    end += 1;
+  }
+  return end;
 }
