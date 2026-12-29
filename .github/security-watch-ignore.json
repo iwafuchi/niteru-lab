@@ -1,1 +1,7 @@
-[]
+[
+  {
+    "id": "GHSA-238p-pmpm-9mq7",
+    "reason": "katex（markdownlint-cli2 の間接的な依存）。数式を HTML に変換する処理の問題で、markdownlint は数式の構文の読み取りだけを使う。micromark-extension-math が ^0.16 を求めるため、直った 0.18.2 に上げられない",
+    "until": "2027-03-31"
+  }
+]

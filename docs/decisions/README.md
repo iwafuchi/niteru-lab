@@ -52,3 +52,4 @@
 | [0014](0014-takumi-guard.md)             | npm パッケージを、Takumi Guard を通して取得する                                        | 採用 |
 | [0015](0015-number-reading.md)           | 数の読みは、よく出る助数詞の規則を自分で書く                                           | 採用 |
 | [0016](0016-markdownlint.md)             | Markdown の書き方を markdownlint で検査する                                            | 採用 |
+| [0017](0017-watch-all-severities.md)     | Security watch の対象を、すべての深刻度のアラートに広げる                              | 採用 |

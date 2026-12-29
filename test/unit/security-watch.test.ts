@@ -5,6 +5,7 @@ import {
   applyIgnores,
   inRange,
   nodeFindings,
+  openAlertsUrl,
   pinnedTools,
   workflowActions,
 } from "../../scripts/security-watch";
@@ -322,6 +323,12 @@ describe("Dependabot のアラート（検査する版の中身で判定する�
     ]),
     actions: new Map([["actions/checkout", new Set(["v7.0.1"])]]),
   };
+
+  test("深刻度で絞らずに、開いているアラートをすべて取る", () => {
+    const { searchParams } = new URL(openAlertsUrl("iwafuchi/niteru-lab"));
+    expect(searchParams.get("state")).toBe("open");
+    expect(searchParams.has("severity")).toBe(false);
+  });
 
   test("影響する版がまだ lockfile にあれば、見つかったことにする", () => {
     expect(alertFindings([alert("npm", "hono", "< 4.13.20", "4.13.20")], contents)).toEqual([
