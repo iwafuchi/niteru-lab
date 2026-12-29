@@ -2,12 +2,12 @@
 
 PR を作る前に、次のループを指摘がなくなるまで繰り返します。
 
-```
+```text
 実装 → ① pnpm check → ② セルフレビュー → 指摘があれば修正して ① に戻る
                                          → 指摘がなければ PR を作る
 ```
 
-1. **`pnpm check`**：整形の確認・Lint（コード、シェル、リンク）・型チェック・依存の固定・テスト・`cdk synth`（と結果の検査）をまとめて実行する。失敗したら直して最初からやり直す
+1. **`pnpm check`**：整形の確認・Lint（コード、シェル、Markdown、リンク）・型チェック・依存の固定・テスト・`cdk synth`（と結果の検査）をまとめて実行する。失敗したら直して最初からやり直す
 2. **セルフレビュー**：差分全体を下の観点表で読み直し、あわせて Claude Code の `/code-review` で不具合を探す。コミット済みの差分（`git diff main...HEAD`）に加えて、まだコミットしていない変更（`git status`、`git diff HEAD`）も対象にする
 
 PR の「確認したこと」には、`pnpm check` の結果と、セルフレビューで見つけて直したことを書きます。見つからなかった場合も「指摘なし」と書きます。
@@ -35,20 +35,21 @@ PR の「確認したこと」には、`pnpm check` の結果と、セルフレ�
 
 足した検査は、過去の間違いをわざと再現して、失敗することを確かめます。規則を足したり検査を変えたりしたら、下の表も直します。
 
-| 規則                                             | 守らせているもの                                      | 検査が見ない範囲                             |
-| ------------------------------------------------ | ----------------------------------------------------- | -------------------------------------------- |
-| 認証情報と AWS のアカウント ID を書かない        | betterleaks（フックと CI）                            | PR の本文、Issue、コメント                   |
-| コミットメッセージに理由を書く                   | commitlint（本文があること、長さ）                    | 理由として十分か                             |
-| 「Step N」のような番号を使わない                 | commitlint（件名）                                    | コミットの本文、コードのコメント             |
-| 依存をバージョンとチェックサムで固定する         | `pnpm check:pins`、`mise.lock`、`actions.lock` の検証 | Lambda の実行環境のイメージ（固定しない）    |
-| 公開から 7 日たっていない npm の版を入れない     | pnpm の `minimumReleaseAge`                           | mise のツール、CI に固定したバイナリ         |
-| npm パッケージを Takumi Guard から取得する       | `test/integration/npm-registry.test.ts`               | 環境変数（`pnpm_config_registry`）での上書き |
-| CDK の CLI から外部にデータを送らない            | `scripts/check-synth.ts`                              | ほかのツールのテレメトリー                   |
-| `enum` や `namespace` を使わない                 | 型チェック（`erasableSyntaxOnly`）                    | なし                                         |
-| デプロイと Floci の確認を省く条件をそろえる      | `test/integration/deploy-trigger.test.ts`             | `test/e2e/`（わざと条件を変えている）        |
-| Markdown の相対リンクを切らさない                | lychee                                                | 外部の URL                                   |
-| `main` を直接変えない、`main` に強制 push しない | GitHub のルールセット                                 | PR のブランチへの強制 push                   |
-| シェルスクリプトに `.sh` を付ける                | なし（付け忘れると shellcheck の対象から外れる）      | すべて                                       |
+| 規則                                                    | 守らせているもの                                      | 検査が見ない範囲                             |
+| ------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------- |
+| 認証情報と AWS のアカウント ID を書かない               | betterleaks（フックと CI）                            | PR の本文、Issue、コメント                   |
+| コミットメッセージに理由を書く                          | commitlint（本文があること、長さ）                    | 理由として十分か                             |
+| 「Step N」のような番号を使わない                        | commitlint（件名）                                    | コミットの本文、コードのコメント             |
+| 依存をバージョンとチェックサムで固定する                | `pnpm check:pins`、`mise.lock`、`actions.lock` の検証 | Lambda の実行環境のイメージ（固定しない）    |
+| 公開から 7 日たっていない npm の版を入れない            | pnpm の `minimumReleaseAge`                           | mise のツール、CI に固定したバイナリ         |
+| npm パッケージを Takumi Guard から取得する              | `test/integration/npm-registry.test.ts`               | 環境変数（`pnpm_config_registry`）での上書き |
+| CDK の CLI から外部にデータを送らない                   | `scripts/check-synth.ts`                              | ほかのツールのテレメトリー                   |
+| `enum` や `namespace` を使わない                        | 型チェック（`erasableSyntaxOnly`）                    | なし                                         |
+| デプロイと Floci の確認を省く条件をそろえる             | `test/integration/deploy-trigger.test.ts`             | `test/e2e/`（わざと条件を変えている）        |
+| Markdown の見出しの段を飛ばさない、画像に説明文を付ける | markdownlint（`pnpm lint:md` とフック）               | 文章の分かりやすさ、日本語の表記             |
+| Markdown の相対リンクを切らさない                       | lychee                                                | 外部の URL                                   |
+| `main` を直接変えない、`main` に強制 push しない        | GitHub のルールセット                                 | PR のブランチへの強制 push                   |
+| シェルスクリプトに `.sh` を付ける                       | なし（付け忘れると shellcheck の対象から外れる）      | すべて                                       |
 
 ## 観点表
 

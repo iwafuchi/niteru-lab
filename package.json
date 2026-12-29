@@ -26,8 +26,9 @@
     "synth": "scripts/cdk-local.sh synth --quiet && tsx scripts/check-synth.ts",
     "check:pins": "tsx scripts/check-pins.ts",
     "lint:shell": "git ls-files -z '*.sh' .lefthookrc | xargs -0 shellcheck",
+    "lint:md": "git ls-files -z '*.md' | xargs -0 markdownlint-cli2",
     "lint:links": "lychee .",
-    "check": "pnpm format:check && pnpm lint && pnpm lint:shell && pnpm lint:links && pnpm typecheck && pnpm check:pins && pnpm test && pnpm synth",
+    "check": "pnpm format:check && pnpm lint && pnpm lint:shell && pnpm lint:md && pnpm lint:links && pnpm typecheck && pnpm check:pins && pnpm test && pnpm synth",
     "prepare": "lefthook install"
   },
   "dependencies": {
@@ -49,6 +50,7 @@
     "constructs": "10.8.1",
     "esbuild": "0.28.2",
     "lefthook": "2.3.3",
+    "markdownlint-cli2": "0.25.0",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.1.2000",

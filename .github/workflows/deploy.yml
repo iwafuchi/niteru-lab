@@ -22,6 +22,7 @@ on:
       - "!lefthook.yml"
       - "!.lefthookrc"
       - "!lychee.toml"
+      - "!.markdownlint-cli2.jsonc"
       - "!.betterleaks.toml"
       - "!vitest.config.ts"
       - "!.gitignore"

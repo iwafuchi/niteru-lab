@@ -1,0 +1,17 @@
+// markdownlint（Markdown の書き方の検査）の設定。pnpm lint:md と pre-commit から使う。
+// 検査するファイルは、呼び出す側で git が管理しているものを渡す
+{
+  "noProgress": true,
+  "config": {
+    // 整形は oxfmt に任せ、重なる規則を外す。1 行の長さ（標準は 80 文字）も、ここに含まれる
+    "extends": "markdownlint/style/prettier",
+  },
+  "overrides": [
+    {
+      // PR の題名が見出しに当たるので、本文は ## から始める
+      "filter": [".github/pull_request_template.md"],
+      "combine": "merge",
+      "config": { "first-line-heading": false },
+    },
+  ],
+}

@@ -9,10 +9,18 @@ pre-commit:
     - name: secrets
       run: scripts/scan-secrets.sh staged
 
-    - name: format
-      glob: "*.{ts,mts,cts,js,mjs,cjs,json,jsonc,md,yml,yaml}"
-      run: pnpm exec oxfmt --no-error-on-unmatched-pattern {staged_files}
-      stage_fixed: true
+    # 整形の途中のファイルを検査しないよう、Markdown の検査は整形の後に行う
+    - group:
+        piped: true
+        jobs:
+          - name: format
+            glob: "*.{ts,mts,cts,js,mjs,cjs,json,jsonc,md,yml,yaml}"
+            run: pnpm exec oxfmt --no-error-on-unmatched-pattern {staged_files}
+            stage_fixed: true
+
+          - name: markdown
+            glob: "*.md"
+            run: pnpm exec markdownlint-cli2 {staged_files}
 
     - name: lint
       glob: "*.{ts,mts,cts,js,mjs,cjs}"

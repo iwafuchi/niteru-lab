@@ -53,7 +53,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
       - run: pnpm install --frozen-lockfile
-      # ローカルで PR を作る前に通すものと同じ検査（整形の確認・Lint（コード、シェル、リンク）・型チェック・依存の固定・テスト・cdk synth）。
+      # ローカルで PR を作る前に通すものと同じ検査（整形の確認・Lint（コード、シェル、Markdown、リンク）・型チェック・依存の固定・テスト・cdk synth）。
       # 検査の中身は package.json の check にだけ書き、ローカルと CI で食い違わないようにする
       - run: pnpm check
 

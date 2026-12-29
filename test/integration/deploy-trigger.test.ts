@@ -66,6 +66,7 @@ describe("main への push で Dev にデプロイするかの条件", () => {
     ".claude/skills/dependabot/SKILL.md",
     ".github/dependabot.yml",
     "lychee.toml",
+    ".markdownlint-cli2.jsonc",
   ])("%s だけが変わったときはデプロイしない", (file) => {
     expect(deploys(file)).toBe(false);
   });
