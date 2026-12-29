@@ -246,3 +246,4 @@ docs/             規約と設計の判断の記録
 - テスト：[docs/testing.md](docs/testing.md)（テストピラミッド。テストを仕様のガードとして書く）
 - 依存関係：[docs/dependencies.md](docs/dependencies.md)（Dependabot、チェックサムによる固定）
 - 設計の判断：[docs/decisions/](docs/decisions/README.md)
+- 第三者の成果物の表示：[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
