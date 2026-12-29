@@ -10,7 +10,7 @@ kuromoji の辞書（IPADIC）は、算用数字に読みを付けず、漢数�
 ## 判断
 
 - 数と助数詞の読みを `src/numerals.ts` に自分で書き、解析の結果に当てはめる。対象は、歌詞や日常の文によく出る助数詞だけにする。ここにない助数詞は、数の読みとそのままつなげる
-- 助数詞ごとの分類は、[Open JTalk](https://github.com/r9y9/open_jtalk/tree/master/src/njd_set_digit)（修正 BSD ライセンス）の規則を参考にした。コードや表は写していない
+- 助数詞ごとの分類は、[Open JTalk](https://github.com/r9y9/open_jtalk/tree/master/src/njd_set_digit)（修正 BSD ライセンス）の規則を参考に選び直した。処理は自分で書いたが、分類には元の表と重なる部分があるため、著作権表示とライセンスを [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) に載せる
 - 辞書が 1 つの語として読むもの（三日月、七夕、一番など）は変えない
 - 読みが複数あるものは、次のように決める
   - 「十分」はジュウブン（「十分だ」の意味が多い）。「10分」「十分前」「十分間」はジュップン

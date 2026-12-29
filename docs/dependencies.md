@@ -9,6 +9,15 @@
 - mise で入れるツールは、`mise.toml` に書いてから `mise lock --platform linux-x64` でチェックサムを記録する（`locked = true` のため、`mise use` ではロックにないツールを入れられない）。配布物は、動く環境が glibc の版に縛られないものを選ぶ（例：lychee は gnu 版が glibc 2.38 以降を必要とするため、静的にリンクされた musl 版）。`mise.lock` と lychee の `asset_pattern` は linux-x64 だけを前提にしているため、ARM の環境（Apple Silicon、arm64 の CI）で動かすなら両方を見直す
 - ワークフローの `uses:` を追加・変更したら `gh actions-lock` で `.github/workflows/actions.lock` を更新し、`gh actions-lock --verify` で確認する。lockfile は手で編集しない。CI（Lint / Format / Typecheck / Test のジョブ）でも `--verify` が動き、漏れや付け替えられたタグがあれば失敗する
 
+## ライセンスの表示
+
+[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) には、**このリポジトリに中身を含めたもの**を載せます。
+
+- **載せる**：他の人のコード・表・データを写したり、書き換えて使ったりしたとき。先にライセンスを確かめ、使えないもの（ライセンスがない、このリポジトリに合わない条件があるなど）は入れない
+- **載せない**：npm や mise で取得するもの。リポジトリには名前と版しかなく、ライセンス文は各パッケージに入っている
+
+ライブラリを含めた成果物（Lambda のバンドル、コンテナのイメージなど）を**他の人に配るとき**は、含めたすべてのライブラリの表示が要ります。今は自分の AWS で動かすだけで、配っていません。配るようにするなら、kuromoji の辞書（IPADIC）の表示も忘れずに含めます。
+
 ## 取得先（Takumi Guard）
 
 npm パッケージは、悪意があると分かっている版を止めるプロキシ [Takumi Guard](https://shisho.dev/docs/t/guard/) から取得します（[pnpm-workspace.yaml](../pnpm-workspace.yaml) の `registry`。理由は [0014](decisions/0014-takumi-guard.md)）。
