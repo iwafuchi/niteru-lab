@@ -32,6 +32,13 @@ describe("2 つの文の類似度", () => {
     expect(await compareTexts("夜に駆ける", "よるにかける")).toBe(1);
   });
 
+  test.each(["一人で歩く", "1人で歩く", "独りで歩く"])(
+    "ひとりの書き方が違っても 1 になる: %s",
+    async (text) => {
+      expect(await compareTexts(text, "ひとりで歩く")).toBe(1);
+    },
+  );
+
   test("空白の有無だけが違う短い入力は 1 になる", async () => {
     expect(await compareTexts("あ い", "あい")).toBe(1);
   });
