@@ -3,7 +3,7 @@
 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/ja/v1.0.0/) に従います。
 `commit-msg` フック（commitlint）で自動検査されます。
 
-```
+```text
 <type>[(scope)][!]: <subject>
 
 <body>
@@ -49,7 +49,7 @@ body には次のことを書きます。
 - 作業手順の番号など、その場でしか通じない言葉を使わない
 - 認証情報（API キー、トークン、パスワードなど）を絶対に書かない
 
-```
+```text
 fix: 空白を含む入力で n-gram が空になる問題を修正
 
 「あ い」のように空白で区切られた2文字の入力では、空白を除去した後に

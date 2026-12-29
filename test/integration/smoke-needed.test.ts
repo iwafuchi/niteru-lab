@@ -23,7 +23,16 @@ describe("Floci での動作確認が要るかの判定", () => {
       "検査の設定",
       [".oxlintrc.json", ".oxfmtrc.json", "commitlint.config.ts", "lefthook.yml", ".lefthookrc"],
     ],
-    ["その他の設定", ["lychee.toml", ".betterleaks.toml", "vitest.config.ts", ".gitignore"]],
+    [
+      "その他の設定",
+      [
+        "lychee.toml",
+        ".markdownlint-cli2.jsonc",
+        ".betterleaks.toml",
+        "vitest.config.ts",
+        ".gitignore",
+      ],
+    ],
     ["GitHub の設定", [".github/dependabot.yml", ".github/pull_request_template.md"]],
   ])("%sだけが変わったときは要らない", (_label, files) => {
     expect(needed(files)).toBe("false");

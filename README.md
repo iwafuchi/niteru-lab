@@ -98,22 +98,23 @@ curl -X POST http://localhost:3000/tokenize \
 
 ## 開発
 
-| コマンド                                           | 内容                                                                                                                                          |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                                         | ローカルで API を起動（ポートは環境変数 `PORT`、既定は 3000）                                                                                 |
-| `pnpm check`                                       | 整形の確認・Lint（コード、シェル、リンク）・型チェック・依存の固定・テスト・`cdk synth`（と結果の検査）をまとめて実行（PR を作る前に通す）    |
-| `pnpm check:pins`                                  | 依存がバージョンとチェックサム（digest）で固定されているかを検査                                                                              |
-| `pnpm test`                                        | unit と integration のテストを実行                                                                                                            |
-| `pnpm test:unit` / `test:integration` / `test:e2e` | 層ごとにテストを実行                                                                                                                          |
-| `pnpm test:watch`                                  | 変更を検知してテストを再実行                                                                                                                  |
-| `pnpm floci:up` / `floci:down`                     | ローカルの AWS エミュレーター（Floci）を起動 / 停止（Floci が起動した Lambda のコンテナも削除）                                               |
-| `pnpm floci:smoke`                                 | Floci を起動してデプロイし、API の応答と、Lambda 以外のコンテナが起動しないことを確かめて停止する（Floci が動いていたら実行しない）           |
-| `pnpm cdk:local <コマンド>`                        | CDK を Floci に向けて実行（例：`pnpm cdk:local deploy`）。認証情報は Floci 用のダミーに差し替える                                             |
-| `pnpm cdk:aws <コマンド>`                          | CDK を本物の AWS（Dev）に向けて実行。プロファイルは `AWS_PROFILE` で必ず指定する。Claude Code 用のプロファイルでは `synth`・`ls`・`diff` だけ |
-| `pnpm lint` / `lint:fix`                           | 型情報を使う Lint（oxlint）/ 自動修正                                                                                                         |
-| `pnpm lint:shell` / `lint:links`                   | シェルスクリプトの静的解析（shellcheck）/ Markdown の相対リンク切れの検査（lychee、外部には接続しない）                                       |
-| `pnpm format` / `format:check`                     | 整形（oxfmt）/ 整形済みかの確認                                                                                                               |
-| `pnpm typecheck`                                   | 型チェック（TypeScript 7）                                                                                                                    |
+| コマンド                                           | 内容                                                                                                                                                 |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                         | ローカルで API を起動（ポートは環境変数 `PORT`、既定は 3000）                                                                                        |
+| `pnpm check`                                       | 整形の確認・Lint（コード、シェル、Markdown、リンク）・型チェック・依存の固定・テスト・`cdk synth`（と結果の検査）をまとめて実行（PR を作る前に通す） |
+| `pnpm check:pins`                                  | 依存がバージョンとチェックサム（digest）で固定されているかを検査                                                                                     |
+| `pnpm test`                                        | unit と integration のテストを実行                                                                                                                   |
+| `pnpm test:unit` / `test:integration` / `test:e2e` | 層ごとにテストを実行                                                                                                                                 |
+| `pnpm test:watch`                                  | 変更を検知してテストを再実行                                                                                                                         |
+| `pnpm floci:up` / `floci:down`                     | ローカルの AWS エミュレーター（Floci）を起動 / 停止（Floci が起動した Lambda のコンテナも削除）                                                      |
+| `pnpm floci:smoke`                                 | Floci を起動してデプロイし、API の応答と、Lambda 以外のコンテナが起動しないことを確かめて停止する（Floci が動いていたら実行しない）                  |
+| `pnpm cdk:local <コマンド>`                        | CDK を Floci に向けて実行（例：`pnpm cdk:local deploy`）。認証情報は Floci 用のダミーに差し替える                                                    |
+| `pnpm cdk:aws <コマンド>`                          | CDK を本物の AWS（Dev）に向けて実行。プロファイルは `AWS_PROFILE` で必ず指定する。Claude Code 用のプロファイルでは `synth`・`ls`・`diff` だけ        |
+| `pnpm lint` / `lint:fix`                           | 型情報を使う Lint（oxlint）/ 自動修正                                                                                                                |
+| `pnpm lint:md`                                     | Markdown の書き方の検査（markdownlint。見出しの段飛ばし、画像の説明文の抜けなど。整形は oxfmt に任せる）                                             |
+| `pnpm lint:shell` / `lint:links`                   | シェルスクリプトの静的解析（shellcheck）/ Markdown の相対リンク切れの検査（lychee、外部には接続しない）                                              |
+| `pnpm format` / `format:check`                     | 整形（oxfmt）/ 整形済みかの確認                                                                                                                      |
+| `pnpm typecheck`                                   | 型チェック（TypeScript 7）                                                                                                                           |
 
 ### ローカルの AWS エミュレーター
 
@@ -202,19 +203,19 @@ gh workflow run deploy.yml --ref main -f drill=true
 
 同じ検査をローカルと CI の両方で実行します。ローカルの git hooks は `--no-verify` で飛ばせるため、CI が最終的なガードです。
 
-| タイミング        | 検査                                                                                                                                                                                                    |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| コミット時        | 秘密情報と AWS のアカウント ID（betterleaks）、整形、Lint、コミットメッセージ（commitlint）                                                                                                             |
-| push 時           | 型チェック、テスト、`cdk synth`                                                                                                                                                                         |
-| PR を作る前       | `pnpm check`（整形の確認、Lint（コード、シェル、リンク）、型チェック、依存の固定、テスト、`cdk synth`（cdk-nag を含む）と結果の検査）と、観点表によるセルフレビュー（[docs/review.md](docs/review.md)） |
-| CI（PR・main）    | `pnpm check` と同じ検査、Floci での動作確認（`pnpm floci:smoke`。ドキュメントやテストだけの PR では省く）、秘密情報、コミットメッセージ。`main` へのマージには CI の成功が必須                          |
-| PR                | デプロイ済みの Dev との差分の有無（CDK diff）。`infra/`・`src/`・依存などが変わった PR だけで動き、必須ではない。中身は公開のログに出さない（[0005](docs/decisions/0005-deploy-with-actions.md)）       |
-| `main` へのマージ | `NiteruLab-Dev` のデプロイと、その後の e2e テスト（Deploy）。失敗したら最後に成功した版に戻す。ドキュメントなどだけの変更では動かない。手動でも起動できる                                               |
-| 毎日・PR          | 依存の脆弱性の確認（Security watch）。Dependabot が見ないツールとイメージ、Dependabot のアラート。PR では必須で、脆弱性が残っている間はマージできない                                                   |
+| タイミング        | 検査                                                                                                                                                                                                              |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| コミット時        | 秘密情報と AWS のアカウント ID（betterleaks）、整形、Lint、コミットメッセージ（commitlint）                                                                                                                       |
+| push 時           | 型チェック、テスト、`cdk synth`                                                                                                                                                                                   |
+| PR を作る前       | `pnpm check`（整形の確認、Lint（コード、シェル、Markdown、リンク）、型チェック、依存の固定、テスト、`cdk synth`（cdk-nag を含む）と結果の検査）と、観点表によるセルフレビュー（[docs/review.md](docs/review.md)） |
+| CI（PR・main）    | `pnpm check` と同じ検査、Floci での動作確認（`pnpm floci:smoke`。ドキュメントやテストだけの PR では省く）、秘密情報、コミットメッセージ。`main` へのマージには CI の成功が必須                                    |
+| PR                | デプロイ済みの Dev との差分の有無（CDK diff）。`infra/`・`src/`・依存などが変わった PR だけで動き、必須ではない。中身は公開のログに出さない（[0005](docs/decisions/0005-deploy-with-actions.md)）                 |
+| `main` へのマージ | `NiteruLab-Dev` のデプロイと、その後の e2e テスト（Deploy）。失敗したら最後に成功した版に戻す。ドキュメントなどだけの変更では動かない。手動でも起動できる                                                         |
+| 毎日・PR          | 依存の脆弱性の確認（Security watch）。Dependabot が見ないツールとイメージ、Dependabot のアラート。PR では必須で、脆弱性が残っている間はマージできない                                                             |
 
 ### ディレクトリ構成
 
-```
+```text
 src/
 ├─ app.ts         ルーティング（実行環境に依存しない）
 ├─ local.ts       ローカル開発用のエントリポイント
