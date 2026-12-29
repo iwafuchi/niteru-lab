@@ -39,6 +39,13 @@ describe("2 つの文の類似度", () => {
     },
   );
 
+  test.each(["100年先も", "百年先も", "１００年先も"])(
+    "数の書き方が違っても 1 になる: %s",
+    async (text) => {
+      expect(await compareTexts(text, "ひゃくねんさきも")).toBe(1);
+    },
+  );
+
   test("空白の有無だけが違う短い入力は 1 になる", async () => {
     expect(await compareTexts("あ い", "あい")).toBe(1);
   });
