@@ -41,9 +41,64 @@ export function loadTokenizer(
 
 export async function tokenize(text: string): Promise<Token[]> {
   const tokenizer = await loadTokenizer();
-  return tokenizer.tokenize(text).map((t) => ({
-    surface: t.surface_form,
-    reading: t.reading ?? t.surface_form,
-    pos: t.pos,
-  }));
+  const features = tokenizer.tokenize(text);
+  const tokens: Token[] = [];
+  for (let i = 0; i < features.length; i++) {
+    const current = features[i];
+    if (current === undefined) break;
+    const people = continuesNumber(features, i) ? undefined : peopleCount(current, features[i + 1]);
+    if (people !== undefined) {
+      tokens.push(people);
+      i += 1;
+      continue;
+    }
+    tokens.push({
+      surface: current.surface_form,
+      reading: current.reading ?? current.surface_form,
+      pos: current.pos,
+    });
+  }
+  return tokens;
+}
+
+const PEOPLE_STEMS = new Map([
+  ...["一", "1", "１"].map((n) => [n, "ヒト"] as const),
+  ...["二", "2", "２"].map((n) => [n, "フタ"] as const),
+]);
+const PEOPLE_COUNTERS = new Map([
+  ["人", "リ"],
+  ["人組", "リグミ"],
+]);
+
+/**
+ * 「十一人」の「一」や「1.2人」の「2」のように、前の数から続く数の一部か。
+ * 小数点と桁区切りは算用数字の前だけで見る。「1.一人で」のような箇条書きの番号と区別するため
+ */
+function continuesNumber(features: kuromoji.IpadicFeatures[], index: number): boolean {
+  const isNumber = (i: number) => features[i]?.pos_detail_1 === "数";
+  if (isNumber(index - 1)) return true;
+  return (
+    /^\d/.test(features[index]?.surface_form ?? "") &&
+    /^[.,]$/.test(features[index - 1]?.surface_form ?? "") &&
+    isNumber(index - 2)
+  );
+}
+
+/**
+ * 「一人」「二人」を、ヒトリ・フタリと読む 1 つの語にする。当てはまらなければ undefined。
+ * 辞書は数と「人」に分けてイチニン・ニニンと読むが、合わせて 1 つの読みなので分けられない
+ */
+function peopleCount(
+  current: kuromoji.IpadicFeatures,
+  next: kuromoji.IpadicFeatures | undefined,
+): Token | undefined {
+  if (next === undefined) return undefined;
+  const stem = PEOPLE_STEMS.get(current.surface_form);
+  const counter = PEOPLE_COUNTERS.get(next.surface_form);
+  if (stem === undefined || counter === undefined) return undefined;
+  return {
+    surface: current.surface_form + next.surface_form,
+    reading: stem + counter,
+    pos: current.pos,
+  };
 }
