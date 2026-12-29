@@ -312,6 +312,11 @@ export function workflowActions(workflows: string[]): Map<string, Set<string>> {
   return actions;
 }
 
+/** 開いている Dependabot のアラート。深刻度では絞らず、直さないものは無視の一覧に理由を残す（docs/decisions/0017） */
+export function openAlertsUrl(repository: string): string {
+  return `https://api.github.com/repos/${repository}/dependabot/alerts?state=open&per_page=100`;
+}
+
 /**
  * Dependabot のアラートのうち、検査する版の中身（lockfile とワークフロー）に、まだ影響する版が
  * 残っているもの。アラートの「開いている」は main の状態なので、範囲だけを使う。直す PR では版が
@@ -441,16 +446,13 @@ async function main(): Promise<void> {
     findings.push(...r.findings);
   }
 
-  // npm と GitHub Actions は Dependabot が検出する。知らせを確実に届けるため、開いている High と Critical を
+  // npm と GitHub Actions は Dependabot が検出する。知らせを確実に届けるため、開いているアラートをすべて
   // 含める。判定は検査する版の中身で行う（直す PR は通し、main ではアラートと同じ結果になる）
   findings.push(
-    ...alertFindings(
-      await getJson(
-        `https://api.github.com/repos/${repository}/dependabot/alerts?state=open&severity=high,critical&per_page=100`,
-        token,
-      ),
-      { npm: lockPackages(read("pnpm-lock.yaml")), actions: workflowActions(workflows) },
-    ),
+    ...alertFindings(await getJson(openAlertsUrl(repository), token), {
+      npm: lockPackages(read("pnpm-lock.yaml")),
+      actions: workflowActions(workflows),
+    }),
   );
 
   const ignores = ignoresSchema.parse(JSON.parse(read(".github/security-watch-ignore.json")));

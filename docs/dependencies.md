@@ -49,7 +49,7 @@ npm パッケージ、GitHub Actions、`compose.yaml` の Docker イメージは
 
 ## 脆弱性の確認（Security watch）
 
-Dependabot が見ない依存（mise のツール、CI に固定したバイナリ、Floci）と、Dependabot のアラート（High と Critical）を、毎日 9:00（日本時間）にワークフロー `Security watch` が確かめます（[0007](decisions/0007-security-watch.md)）。固定している版に影響する脆弱性があると失敗し、ワークフローを作った人に GitHub が知らせます。PR と main への push でも動く必須のチェックなので、**脆弱性が残っている間は、どの PR も main にマージできません**。直す PR を先にマージします。Dependabot のアラートは、検査する版の lockfile とワークフローに影響する版が残っているかで判定するので、直す PR はアラートが開いたままでも通ります。手元でも実行できます。
+Dependabot が見ない依存（mise のツール、CI に固定したバイナリ、Floci）と、Dependabot のアラート（すべての深刻度）を、毎日 9:00（日本時間）にワークフロー `Security watch` が確かめます（[0007](decisions/0007-security-watch.md)、[0017](decisions/0017-watch-all-severities.md)）。固定している版に影響する脆弱性があると失敗し、ワークフローを作った人に GitHub が知らせます。PR と main への push でも動く必須のチェックなので、**脆弱性が残っている間は、どの PR も main にマージできません**。直す PR を先にマージします。Dependabot のアラートは、検査する版の lockfile とワークフローに影響する版が残っているかで判定するので、直す PR はアラートが開いたままでも通ります。手元でも実行できます。
 
 ```bash
 GH_TOKEN=$(gh auth token) pnpm exec tsx scripts/security-watch.ts
@@ -58,6 +58,7 @@ GH_TOKEN=$(gh auth token) pnpm exec tsx scripts/security-watch.ts
 失敗したら、ログ（または実行の Summary）に出る「直った版」へ更新します。公式の配布元のセキュリティリリースは 7 日を待たずに取り込みます（上の「更新」の節）。
 
 - 直った版がまだない、または影響しないと判断したものは、`.github/security-watch-ignore.json` に理由と期限を付けて書きます。期限を過ぎると再び失敗します。この一覧を変える PR は、人が確認します
+- 一覧に載せたものは、GitHub の画面では閉じずに開いたままにします（閉じると、一覧と食い違います）。依存の更新で直ったら、ログに「当たらない無視がある」と出るので、一覧から外します
 
   ```json
   [

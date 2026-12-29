@@ -1,7 +1,7 @@
 name: Security watch
 
 # Dependabot が見ない依存（mise のツール、CI に固定したバイナリ、Floci）と、Dependabot のアラート
-# （High と Critical）を確かめ、固定している版に影響する脆弱性があれば失敗する（docs/decisions/0007）。
+# （すべての深刻度）を確かめ、固定している版に影響する脆弱性があれば失敗する（docs/decisions/0007、0017）。
 # 定期実行の失敗は、このワークフローを作った人に GitHub が知らせる。PR では必須のチェックとして、
 # 脆弱性が残っている間はマージできない
 on:
