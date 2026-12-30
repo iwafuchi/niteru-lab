@@ -8,7 +8,7 @@ const TEXT_REQUIRED = "text は空でない文字列で指定してください"
 const TEXT_TOO_LONG = `text は ${MAX_TEXT_LENGTH} 文字以内で指定してください`;
 const TEXT_NOTHING_TO_COMPARE = "text には文字か数字を 1 文字以上含めてください";
 
-const tokenizeRequestSchema = z.object(
+const textRequestSchema = z.object(
   {
     text: z
       .string({ error: TEXT_REQUIRED })
@@ -25,9 +25,9 @@ const tokenizeRequestSchema = z.object(
 
 export type ParseResult = { ok: true; text: string } | { ok: false; error: string };
 
-/** POST /tokenize のリクエストボディを検証する */
-export function parseTokenizeRequest(body: unknown): ParseResult {
-  const result = tokenizeRequestSchema.safeParse(body);
+/** text を受け取る API（POST /tokenize、POST /search）のリクエストボディを検証する */
+export function parseTextRequest(body: unknown): ParseResult {
+  const result = textRequestSchema.safeParse(body);
   if (!result.success) {
     return { ok: false, error: result.error.issues[0]?.message ?? TEXT_REQUIRED };
   }
