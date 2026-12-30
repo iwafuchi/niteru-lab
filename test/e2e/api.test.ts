@@ -22,4 +22,11 @@ describe("デプロイ済みの Dev の API", () => {
       body: { reading: "ヨルニカケル" },
     });
   });
+
+  test("Lambda に含めた歌詞から、似ているフレーズを探す", () => {
+    expect(callSigned(url, "search", { text: "ゆうやけこやけのあかとんぼ" })).toMatchObject({
+      status: 200,
+      body: { matches: [{ text: "夕焼小焼の赤とんぼ" }, {}, {}, {}, {}] },
+    });
+  });
 });

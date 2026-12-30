@@ -50,6 +50,23 @@ const CHECKS: { request: SmokeRequest; expected: SmokeResponse }[] = [
     },
   },
   {
+    // 歌詞のデータが Lambda に含まれていないと失敗する
+    request: { method: "POST", path: "search", body: { text: "ねんねこねんねこねんねこよ" } },
+    expected: {
+      status: 200,
+      body: {
+        matches: [
+          {
+            text: "ねんねこねんねこねんねこよ",
+            title: "揺籃のうた",
+            lyricist: "北原白秋",
+            similarity: 1,
+          },
+        ],
+      },
+    },
+  },
+  {
     request: { method: "POST", path: "tokenize", body: { text: " " } },
     expected: {
       status: 400,

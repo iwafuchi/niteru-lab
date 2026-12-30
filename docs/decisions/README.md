@@ -53,3 +53,4 @@
 | [0015](0015-number-reading.md)           | 数の読みは、よく出る助数詞の規則を自分で書く                                           | 採用 |
 | [0016](0016-markdownlint.md)             | Markdown の書き方を markdownlint で検査する                                            | 採用 |
 | [0017](0017-watch-all-severities.md)     | Security watch の対象を、すべての深刻度のアラートに広げる                              | 採用 |
+| [0018](0018-public-domain-lyrics.md)     | 検索する歌詞は、著作権の切れたものをリポジトリに置く                                   | 採用 |
